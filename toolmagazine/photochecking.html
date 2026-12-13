@@ -7437,6 +7437,7 @@ const CLOUD_SYNC_GAP = 10 * 60 * 1000;
 const cloudShaCache = new Map();
 let cloudTimer = null;
 let cloudBusy = false;
+let cloudPrevFocus = null;   /* 打开弹窗前页面上的焦点，关闭后还原 */
 
 function cloudCfg() {
     let saved = {};
@@ -7689,9 +7690,22 @@ function openCloudModal() {
     set('cloudRoot', cfg.root);
     const autoEl = document.getElementById('cloudAuto');
     if (autoEl) autoEl.checked = !!cfg.auto;
+    /* 记住打开前的焦点，关闭时还回去 */
+    cloudPrevFocus = document.activeElement;
     const m = document.getElementById('cloudModal');
     if (m) m.classList.add('show');
+    /* 打开就把光标放进第一个字段：否则焦点还留在页面上，键盘输入会落到搜索框 */
+    const tk = document.getElementById('cloudToken');
+    if (tk) setTimeout(() => { if (m && m.classList.contains('show')) tk.focus(); }, 30);
     cloudSetStatus(cloudReady(cfg) ? '' : '首次使用：填写下面的配置并点「保存配置」');
+}
+
+function closeCloudModal() {
+    const m = document.getElementById('cloudModal');
+    if (m) m.classList.remove('show');
+    const back = cloudPrevFocus;
+    cloudPrevFocus = null;
+    if (back && document.contains(back) && typeof back.focus === 'function') back.focus();
 }
 
 /* 每次本地保存后重置计时器：停手 10 分钟才推云端，且内容没变不发请求 */
@@ -7860,9 +7874,9 @@ function bindEvents() {
     const cloudBtn = document.getElementById('cloudBtn');
     if (cloudBtn && cloudModal) {
         cloudBtn.addEventListener('click', openCloudModal);
-        document.getElementById('cloudClose').addEventListener('click', () => cloudModal.classList.remove('show'));
+        document.getElementById('cloudClose').addEventListener('click', closeCloudModal);
         cloudModal.addEventListener('click', (e) => {
-            if (e.target === cloudModal) cloudModal.classList.remove('show');
+            if (e.target === cloudModal) closeCloudModal();
         });
         document.getElementById('cloudSaveCfg').addEventListener('click', saveCloudCfgFromForm);
         document.getElementById('cloudTest').addEventListener('click', cloudTestConnection);
@@ -8076,7 +8090,13 @@ function bindEvents() {
         }
     });
     document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && els.previewModal.classList.contains('show')) {
+        if (e.key !== 'Escape') return;
+        const cloudModal = document.getElementById('cloudModal');
+        if (cloudModal && cloudModal.classList.contains('show')) {
+            closeCloudModal();
+            return;
+        }
+        if (els.previewModal.classList.contains('show')) {
             closePreview();
         }
     });
@@ -8114,6 +8134,11 @@ function bindEvents() {
     });
     
     document.addEventListener('paste', (e) => {
+        const t = e.target;
+        /* 正在输入框/可编辑区域内粘贴时不要抢（弹窗里的令牌、仓库名就属于这种），
+           以前会把粘到这里的内容塞进顶部搜索框并触发搜索 */
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+        if (document.querySelector('.about-modal.show')) return;
         if (document.activeElement === els.searchInput) return;
         const text = (e.clipboardData || window.clipboardData).getData('text');
         if (text && text.length > 0 && state.searchResults.length === 0) {
