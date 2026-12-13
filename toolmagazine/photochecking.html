@@ -1297,6 +1297,7 @@ input[type="file"] { position: absolute; left: -9999px; opacity: 0; pointer-even
     
     <button class="btn" id="importBtn">📥 导入</button>
     <button class="btn" id="exportProgressBtn" disabled>📤 导出进度</button>
+    <button class="btn" id="cloudBtn" title="Gitee 云端同步">☁️ 云端</button>
     <button class="btn" id="resetBtn" disabled>🔄 重置</button>
     <button class="btn" id="aboutBtn" title="关于">ℹ️</button>
     <input type="file" id="importFile" accept=".json">
@@ -1497,6 +1498,59 @@ input[type="file"] { position: absolute; left: -9999px; opacity: 0; pointer-even
             <div class="about-footer">
                 <p>Copyright © 2026 Auting · 开源工具</p>
                 <p>由DeepSeek × Trae AI 提供支持</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 云端同步弹窗（Gitee） -->
+<div class="about-modal" id="cloudModal">
+    <div class="about-content cloud-content">
+        <div class="about-header">
+            <h2>☁️ 云端同步</h2>
+            <span class="close" id="cloudClose">✕</span>
+        </div>
+        <div class="about-body">
+            <div class="cloud-section">
+                <h3>Gitee 配置</h3>
+                <div class="cloud-row">
+                    <label>访问令牌</label>
+                    <input type="password" class="cloud-input" id="cloudToken" autocomplete="off" placeholder="私人令牌，需勾选 projects 权限">
+                </div>
+                <div class="cloud-row">
+                    <label>用户名</label>
+                    <input class="cloud-input" id="cloudOwner" placeholder="Gitee 个人空间地址，如 auting">
+                </div>
+                <div class="cloud-row">
+                    <label>仓库名</label>
+                    <input class="cloud-input" id="cloudRepo" placeholder="用于存放进度的仓库，建议设为私密">
+                </div>
+                <div class="cloud-row">
+                    <label>分支</label>
+                    <input class="cloud-input" id="cloudBranch" placeholder="master">
+                </div>
+                <div class="cloud-row">
+                    <label>存储目录</label>
+                    <input class="cloud-input" id="cloudRoot" placeholder="photocheck">
+                </div>
+                <label class="cloud-check">
+                    <input type="checkbox" id="cloudAuto">
+                    自动同步（停止操作 10 分钟后，内容有变化才写云端）
+                </label>
+                <div class="cloud-actions">
+                    <button class="btn accent" id="cloudSaveCfg">保存配置</button>
+                    <button class="btn" id="cloudTest">测试连接</button>
+                </div>
+                <div class="cloud-hint">令牌只保存在本机浏览器的 localStorage，不会写进 HTML 文件。</div>
+            </div>
+            <div class="cloud-section">
+                <h3>进度同步</h3>
+                <div class="cloud-actions">
+                    <button class="btn accent" id="cloudPush">⬆️ 保存进度到云端</button>
+                    <button class="btn" id="cloudPull">⬇️ 从云端拉取</button>
+                </div>
+                <div class="cloud-list" id="cloudList"></div>
+                <div class="cloud-status" id="cloudStatus"></div>
             </div>
         </div>
     </div>
@@ -1888,6 +1942,100 @@ input[type="file"] { position: absolute; left: -9999px; opacity: 0; pointer-even
     color: var(--text-secondary);
     font-size: 12px;
 }
+
+/* ============ 云端同步弹窗 ============ */
+.cloud-content { max-width: 560px; }
+.cloud-section { margin-bottom: 22px; }
+.cloud-section h3 {
+    font-size: 14px;
+    margin: 0 0 12px 0;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+.cloud-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+}
+.cloud-row label {
+    width: 84px;
+    flex: none;
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+.cloud-input {
+    flex: 1;
+    min-width: 0;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 10px;
+    color: var(--text);
+    font-size: 13px;
+    font-family: inherit;
+}
+.cloud-input:focus { outline: none; border-color: var(--accent); }
+.cloud-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin: 12px 0;
+    cursor: pointer;
+}
+.cloud-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+}
+.cloud-hint {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 10px;
+    line-height: 1.7;
+}
+.cloud-list {
+    margin-top: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 220px;
+    overflow-y: auto;
+}
+.cloud-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+}
+.cloud-item .ci-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.cloud-item .ci-meta {
+    flex: none;
+    color: var(--text-muted);
+    font-size: 12px;
+}
+.cloud-status {
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--text-muted);
+    min-height: 18px;
+    line-height: 1.6;
+}
+.cloud-status.err { color: var(--danger); }
+.cloud-status.ok { color: var(--accent); }
 </style>
 
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -2069,6 +2217,7 @@ async function saveState() {
         });
         
         await new Promise(resolve => { tx.oncomplete = () => { db.close(); resolve(); }; });
+        scheduleCloudAutoSync();
     } catch (e) {
         console.error('保存状态失败:', e);
     }
@@ -7185,8 +7334,9 @@ async function exportGroupsAsZip() {
     }
 }
 
-async function exportProgress() {
-    const data = {
+/* 进度数据的统一结构：导出文件与云端同步共用同一份，避免两套格式 */
+function buildProgressData() {
+    return {
         version: getToolVersion(),
         algoVersion: getAlgoVersion(),
         zipFileName: state.zipFileName,
@@ -7199,6 +7349,10 @@ async function exportProgress() {
         dupGroups: [...state.duplicateGroups],
         baseGroups: [...state.baseGroups]
     };
+}
+
+async function exportProgress() {
+    const data = buildProgressData();
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -7206,6 +7360,35 @@ async function exportProgress() {
     a.download = 'image_check_progress.json';
     a.click();
     URL.revokeObjectURL(url);
+}
+
+/* 把一份进度数据灌进当前状态：导入文件与云端拉取共用 */
+async function applyProgressData(data) {
+    // 构建新的哈希/状态/OCR映射（仅覆盖导入的文件，保留已有的精确算法数据）
+    const newHashMap = new Map((data.images || []).map(i => [i.filename, i.hash]));
+    const newStatusMap = new Map((data.images || []).map(i => [i.filename, i.status]));
+    const newOcrMap = new Map((data.images || []).filter(i => i.ocrText).map(i => [i.filename, i.ocrText]));
+
+    // 对于 imageHashMap：如果导入的文件已存在精确数据（multiHash/colorMap），只覆盖哈希，保留精确数据
+    for (const [fname, hash] of newHashMap) {
+        state.imageHashMap.set(fname, hash);
+        const status = newStatusMap.get(fname);
+        if (status !== undefined) state.statusMap.set(fname, status);
+        const ocrText = newOcrMap.get(fname);
+        if (ocrText) state.ocrTextMap.set(fname, ocrText);
+        // 注意：imageMultiHashMap、imageColorMap、imageFeatureMap 如果已存在则保留
+    }
+
+    // 分组强制覆盖（导入的分组是用户期望恢复的）
+    state.duplicateGroups = new Map(data.dupGroups || []);
+    state.baseGroups = new Map(data.baseGroups || []);
+
+    if (data.zipFileName) state.zipFileName = data.zipFileName;
+    if (data.zipFileSize) state.zipFileSize = data.zipFileSize;
+    clearThumbCache();
+
+    // 保存到 DB：只更新有变化的条目，不破坏已有的精确算法数据
+    await saveStatePreservingAlgoData();
 }
 
 async function importProgress() {
@@ -7221,32 +7404,7 @@ async function importProgress() {
     try {
         const text = await file.text();
         const data = JSON.parse(text);
-        
-        // 构建新的哈希/状态/OCR映射（仅覆盖导入的文件，保留已有的精确算法数据）
-        const newHashMap = new Map(data.images.map(i => [i.filename, i.hash]));
-        const newStatusMap = new Map(data.images.map(i => [i.filename, i.status]));
-        const newOcrMap = new Map((data.images || []).filter(i => i.ocrText).map(i => [i.filename, i.ocrText]));
-        
-        // 对于 imageHashMap：如果导入的文件已存在精确数据（multiHash/colorMap），只覆盖哈希，保留精确数据
-        for (const [fname, hash] of newHashMap) {
-            state.imageHashMap.set(fname, hash);
-            const status = newStatusMap.get(fname);
-            if (status !== undefined) state.statusMap.set(fname, status);
-            const ocrText = newOcrMap.get(fname);
-            if (ocrText) state.ocrTextMap.set(fname, ocrText);
-            // 注意：imageMultiHashMap、imageColorMap、imageFeatureMap 如果已存在则保留
-        }
-        
-        // 分组强制覆盖（导入的分组是用户期望恢复的）
-        state.duplicateGroups = new Map(data.dupGroups);
-        state.baseGroups = new Map(data.baseGroups);
-        
-        if (data.zipFileName) state.zipFileName = data.zipFileName;
-        if (data.zipFileSize) state.zipFileSize = data.zipFileSize;
-        clearThumbCache();
-        
-        // 保存到 DB：只更新有变化的条目，不破坏已有的精确算法数据
-        await saveStatePreservingAlgoData();
+        await applyProgressData(data);
         alert('进度导入成功');
         if (state.entries.length > 0) {
             onPreprocessingDone();
@@ -7259,6 +7417,289 @@ async function importProgress() {
         state.isProcessing = false;
         els.importFile.value = '';
     }
+}
+
+/* ================================================
+ *  云端同步（Gitee API v5）
+ *  与「教科书还原」同一套方案：用仓库 contents 接口读写 JSON 文件，
+ *  index.json 存索引，progress/ 下每份进度一个文件。
+ *  令牌、用户名、仓库、分支、目录全部由用户在「☁️ 云端」里填写，
+ *  代码内不写死任何密钥或仓库地址。
+ * ================================================ */
+const CLOUD_CFG_KEY = 'pc_cloud_cfg';
+const CLOUD_LAST_HASH_KEY = 'pc_cloud_last_hash';
+const CLOUD_CFG_DEFAULT = {
+    token: '', owner: '', repo: '', branch: 'master', root: 'photocheck',
+    api: 'https://gitee.com/api/v5', auto: false
+};
+/* Gitee 有读写配额：自动同步只在停手 10 分钟后推一次，内容没变就不发请求 */
+const CLOUD_SYNC_GAP = 10 * 60 * 1000;
+const cloudShaCache = new Map();
+let cloudTimer = null;
+let cloudBusy = false;
+
+function cloudCfg() {
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(CLOUD_CFG_KEY) || '{}'); } catch (e) { saved = {}; }
+    const cfg = Object.assign({}, CLOUD_CFG_DEFAULT, saved);
+    cfg.branch = cfg.branch || 'master';
+    cfg.root = String(cfg.root || '').replace(/^\/+|\/+$/g, '');
+    return cfg;
+}
+function cloudReady(cfg) {
+    return !!(cfg && cfg.token && cfg.owner && cfg.repo);
+}
+function cloudSetStatus(text, cls) {
+    const el = document.getElementById('cloudStatus');
+    if (!el) return;
+    el.textContent = text || '';
+    el.className = 'cloud-status' + (cls ? ' ' + cls : '');
+}
+function cloudHeaders(cfg) {
+    return { 'Authorization': 'token ' + cfg.token, 'Content-Type': 'application/json' };
+}
+function utf8ToB64(s) {
+    const b = new TextEncoder().encode(s); let bin = '';
+    for (let i = 0; i < b.length; i++) bin += String.fromCharCode(b[i]);
+    return btoa(bin);
+}
+function b64ToUtf8(s) {
+    const bin = atob(String(s).replace(/\s/g, ''));
+    const b = Uint8Array.from(bin, c => c.charCodeAt(0));
+    return new TextDecoder().decode(b);
+}
+const cloudEncPath = p => p.split('/').map(encodeURIComponent).join('/');
+
+/* 读一个文件：返回 {text, sha} 或 null。
+   Gitee 对不存在的路径会返回 200 + []，必须判空。 */
+async function cloudGet(cfg, path) {
+    const u = `${cfg.api}/repos/${cfg.owner}/${cfg.repo}/contents/${cloudEncPath(path)}?ref=${encodeURIComponent(cfg.branch)}`;
+    const r = await fetch(u, { headers: cloudHeaders(cfg) });
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error(`读取失败 ${r.status} ${(await r.text()).slice(0, 160)}`);
+    const j = await r.json();
+    if (!j || Array.isArray(j) || !j.content) return null;
+    return { text: b64ToUtf8(j.content), sha: j.sha };
+}
+async function cloudPut(cfg, path, text, message, sha) {
+    const body = { content: utf8ToB64(text), message, branch: cfg.branch };
+    if (sha) body.sha = sha;
+    const u = `${cfg.api}/repos/${cfg.owner}/${cfg.repo}/contents/${cloudEncPath(path)}`;
+    const r = await fetch(u, {
+        method: sha ? 'PUT' : 'POST',
+        headers: cloudHeaders(cfg),
+        body: JSON.stringify(body)
+    });
+    if (r.status === 409) { const e = new Error('云端已被其他设备修改'); e.conflict = true; throw e; }
+    if (!r.ok) throw new Error(`写入失败 ${r.status} ${(await r.text()).slice(0, 200)}`);
+    return r.json();
+}
+/* 新建用 POST、更新必须带 sha；sha 缓存在内存里，省掉一次读请求 */
+async function cloudWriteFile(cfg, path, text, message) {
+    let sha = cloudShaCache.get(path);
+    if (sha === undefined) { const f = await cloudGet(cfg, path); sha = f ? f.sha : null; }
+    try {
+        const r = await cloudPut(cfg, path, text, message, sha);
+        const s = r && r.content && r.content.sha; if (s) cloudShaCache.set(path, s);
+    } catch (e) {
+        if (!e.conflict) throw e;
+        const f = await cloudGet(cfg, path);                     /* 别处改过：重读 sha 再写 */
+        const r = await cloudPut(cfg, path, text, message, f ? f.sha : null);
+        const s = r && r.content && r.content.sha; if (s) cloudShaCache.set(path, s);
+    }
+}
+/* 一个压缩包对应云端一份进度，重复保存就覆盖，不产生一堆快照 */
+function cloudProgressName() {
+    const base = (state.zipFileName || '未命名').replace(/\.zip$/i, '');
+    const name = base.replace(/[\\/:*?"<>|]/g, '_').slice(0, 60) || '未命名';
+    return name + '.json';
+}
+function hashText(s) {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return (h >>> 0).toString(36) + '_' + s.length.toString(36);
+}
+
+async function cloudSaveProgress(silent) {
+    const cfg = cloudCfg();
+    if (!cloudReady(cfg)) {
+        if (!silent) { openCloudModal(); cloudSetStatus('先填写令牌、用户名和仓库名并保存', 'err'); }
+        return false;
+    }
+    if (cloudBusy) return false;
+    if (!state.imageHashMap.size && !state.duplicateGroups.size && !state.baseGroups.size) {
+        if (!silent) cloudSetStatus('当前没有可同步的进度', 'err');
+        return false;
+    }
+    const data = buildProgressData();
+    const text = JSON.stringify(data);
+    if (text.length > 8 * 1024 * 1024) {
+        cloudSetStatus('进度超过 8MB，Gitee 单文件写入会失败', 'err');
+        if (!silent) alert('进度超过 8MB，Gitee 单接口写入会失败。请减少图片数量后再同步。');
+        return false;
+    }
+    const h = hashText(text);
+    if (silent && localStorage.getItem(CLOUD_LAST_HASH_KEY) === h) return false;
+    cloudBusy = true;
+    if (!silent) cloudSetStatus('同步中…');
+    try {
+        const name = cloudProgressName();
+        await cloudWriteFile(cfg, `${cfg.root}/progress/${name}`, text, 'update progress ' + name);
+
+        const idxPath = `${cfg.root}/index.json`;
+        const idxFile = await cloudGet(cfg, idxPath);
+        let idx = { updated: 0, files: [] };
+        if (idxFile) { try { idx = JSON.parse(idxFile.text); } catch (e) { idx = { updated: 0, files: [] }; } }
+        idx.files = (idx.files || []).filter(x => x.name !== name);
+        idx.files.push({
+            name,
+            zipFileName: state.zipFileName || '',
+            imageCount: data.images.length,
+            bytes: text.length,
+            savedAt: Date.now(),
+            version: data.version,
+            algoVersion: data.algoVersion
+        });
+        idx.updated = Date.now();
+        cloudShaCache.set(idxPath, idxFile ? idxFile.sha : null);   /* 刚读到的 sha，别重复读 */
+        await cloudWriteFile(cfg, idxPath, JSON.stringify(idx, null, 2), 'update index');
+
+        localStorage.setItem(CLOUD_LAST_HASH_KEY, h);
+        cloudSetStatus(`已同步到云端 · ${name}（${data.images.length} 张）`, 'ok');
+        return true;
+    } catch (e) {
+        const msg = /401|403/.test(e.message) ? '令牌无效或权限不足（私人令牌需勾选 projects 权限）' : e.message;
+        cloudSetStatus('同步失败：' + msg, 'err');
+        if (!silent) alert('同步失败：' + msg);
+        return false;
+    } finally {
+        cloudBusy = false;
+    }
+}
+
+async function cloudListProgress() {
+    const cfg = cloudCfg();
+    const list = document.getElementById('cloudList');
+    if (!list) return;
+    list.innerHTML = '';
+    if (!cloudReady(cfg)) { cloudSetStatus('先填写令牌、用户名和仓库名并保存', 'err'); return; }
+    cloudSetStatus('读取云端索引…');
+    try {
+        const f = await cloudGet(cfg, `${cfg.root}/index.json`);
+        if (!f) { cloudSetStatus('云端还没有进度文件', ''); return; }
+        let idx;
+        try { idx = JSON.parse(f.text); } catch (e) { throw new Error('云端索引不是合法 JSON'); }
+        const files = (idx.files || []).slice().sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+        if (!files.length) { cloudSetStatus('云端还没有进度文件', ''); return; }
+        for (const it of files) {
+            const row = document.createElement('div');
+            row.className = 'cloud-item';
+            const nm = document.createElement('span');
+            nm.className = 'ci-name';
+            nm.textContent = it.zipFileName || it.name;
+            nm.title = it.name;
+            const meta = document.createElement('span');
+            meta.className = 'ci-meta';
+            meta.textContent = `${it.imageCount || 0} 张 · ${new Date(it.savedAt || 0).toLocaleString()}`;
+            const btn = document.createElement('button');
+            btn.className = 'btn';
+            btn.textContent = '恢复';
+            btn.addEventListener('click', () => cloudRestore(it));
+            row.appendChild(nm);
+            row.appendChild(meta);
+            row.appendChild(btn);
+            list.appendChild(row);
+        }
+        cloudSetStatus(`云端共 ${files.length} 份进度，点「恢复」覆盖当前进度`);
+    } catch (e) {
+        cloudSetStatus('读取失败：' + e.message, 'err');
+    }
+}
+
+async function cloudRestore(it) {
+    const cfg = cloudCfg();
+    if (state.isProcessing) { alert('正在处理中，请稍后再恢复'); return; }
+    if (!confirm(`用云端的「${it.zipFileName || it.name}」覆盖当前分组和状态？\n已有的精确算法数据不会丢失，稳妥起见可先导出一份本地进度。`)) return;
+    cloudSetStatus('下载中…');
+    try {
+        const f = await cloudGet(cfg, `${cfg.root}/progress/${it.name}`);
+        if (!f) { cloudSetStatus('云端文件不存在', 'err'); return; }
+        await applyProgressData(JSON.parse(f.text));
+        cloudSetStatus('已从云端恢复', 'ok');
+        alert('云端进度已恢复');
+        if (state.entries.length > 0) {
+            onPreprocessingDone();
+        } else {
+            alert('进度已恢复，请先加载对应的压缩包以使用完整功能。');
+        }
+    } catch (e) {
+        cloudSetStatus('恢复失败：' + e.message, 'err');
+    }
+}
+
+function cloudCfgFromForm() {
+    const v = id => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+    const autoEl = document.getElementById('cloudAuto');
+    return {
+        token: v('cloudToken'),
+        owner: v('cloudOwner'),
+        repo: v('cloudRepo'),
+        branch: v('cloudBranch') || 'master',
+        root: (v('cloudRoot') || 'photocheck').replace(/^\/+|\/+$/g, ''),
+        api: CLOUD_CFG_DEFAULT.api,
+        auto: !!(autoEl && autoEl.checked)
+    };
+}
+
+function saveCloudCfgFromForm() {
+    const cfg = cloudCfgFromForm();
+    if (!cfg.token || !cfg.owner || !cfg.repo) {
+        cloudSetStatus('令牌、用户名、仓库名三项必填', 'err');
+        return cfg;
+    }
+    localStorage.setItem(CLOUD_CFG_KEY, JSON.stringify(cfg));
+    cloudShaCache.clear();
+    cloudSetStatus('配置已保存到本机浏览器', 'ok');
+    return cfg;
+}
+
+async function cloudTestConnection() {
+    const cfg = cloudCfgFromForm();
+    if (!cloudReady(cfg)) { cloudSetStatus('先填写令牌、用户名和仓库名', 'err'); return; }
+    cloudSetStatus('正在连接 Gitee…');
+    try {
+        const r = await fetch(`${cfg.api}/repos/${cfg.owner}/${cfg.repo}`, { headers: cloudHeaders(cfg) });
+        if (!r.ok) throw new Error(`仓库不可访问（HTTP ${r.status}）`);
+        const j = await r.json();
+        const priv = j.private === true ? '私密' : '公开';
+        const f = await cloudGet(cfg, `${cfg.root}/index.json`);
+        cloudSetStatus(`连接成功：${j.full_name || cfg.owner + '/' + cfg.repo}（${priv}），${f ? '已存在云端索引' : '目录尚未创建，首次保存会自动建'}`, 'ok');
+    } catch (e) {
+        cloudSetStatus('连接失败：' + e.message + '，请检查令牌、用户名和仓库名', 'err');
+    }
+}
+
+function openCloudModal() {
+    const cfg = cloudCfg();
+    const set = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+    set('cloudToken', cfg.token);
+    set('cloudOwner', cfg.owner);
+    set('cloudRepo', cfg.repo);
+    set('cloudBranch', cfg.branch);
+    set('cloudRoot', cfg.root);
+    const autoEl = document.getElementById('cloudAuto');
+    if (autoEl) autoEl.checked = !!cfg.auto;
+    const m = document.getElementById('cloudModal');
+    if (m) m.classList.add('show');
+    cloudSetStatus(cloudReady(cfg) ? '' : '首次使用：填写下面的配置并点「保存配置」');
+}
+
+/* 每次本地保存后重置计时器：停手 10 分钟才推云端，且内容没变不发请求 */
+function scheduleCloudAutoSync() {
+    const cfg = cloudCfg();
+    if (!cfg.auto || !cloudReady(cfg)) return;
+    clearTimeout(cloudTimer);
+    cloudTimer = setTimeout(() => { cloudSaveProgress(true); }, CLOUD_SYNC_GAP);
 }
 
 async function saveStatePreservingAlgoData() {
@@ -7413,6 +7854,23 @@ function bindEvents() {
         els.importFile.click();
     });
     els.importFile.addEventListener('change', importProgress);
+    
+    // 云端同步弹窗（Gitee）
+    const cloudModal = document.getElementById('cloudModal');
+    const cloudBtn = document.getElementById('cloudBtn');
+    if (cloudBtn && cloudModal) {
+        cloudBtn.addEventListener('click', openCloudModal);
+        document.getElementById('cloudClose').addEventListener('click', () => cloudModal.classList.remove('show'));
+        cloudModal.addEventListener('click', (e) => {
+            if (e.target === cloudModal) cloudModal.classList.remove('show');
+        });
+        document.getElementById('cloudSaveCfg').addEventListener('click', saveCloudCfgFromForm);
+        document.getElementById('cloudTest').addEventListener('click', cloudTestConnection);
+        document.getElementById('cloudPush').addEventListener('click', async () => {
+            if (await cloudSaveProgress(false)) cloudListProgress();
+        });
+        document.getElementById('cloudPull').addEventListener('click', cloudListProgress);
+    }
     
     document.querySelectorAll('.tab[data-tab]').forEach(tab => {
         tab.addEventListener('click', () => {
