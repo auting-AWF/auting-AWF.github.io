@@ -3593,6 +3593,12 @@ function getFilesByStatus(status) {
     return files;
 }
 
+/* 是否已加载压缩包：刷新后 IndexedDB 里可能有上次的分组/状态，
+   但在重新载入压缩包之前不应该把它们展示成当前工作数据 */
+function isZipLoaded() {
+    return state.entries.length > 0;
+}
+
 /* 查重候选池：默认只查待处理；开启"查重含已归类"后加入基准组/重复组图片（已忽略的仍排除） */
 function getCheckScopeFiles() {
     if (!state.includeClassified) return getFilesByStatus('pending');
@@ -3710,6 +3716,15 @@ function initElements() {
 }
 
 function updateCounts() {
+    // 未加载压缩包时清零，避免刷新后显示上次缓存的统计
+    if (!isZipLoaded()) {
+        document.getElementById('pendingCount').textContent = '0';
+        document.getElementById('baseCount').textContent = '0';
+        document.getElementById('dupCount').textContent = '0';
+        document.getElementById('ignoredCount').textContent = '0';
+        document.getElementById('searchCount').textContent = '0';
+        return;
+    }
     document.getElementById('pendingCount').textContent = getFilesByStatus('pending').length;
     document.getElementById('baseCount').textContent = [...state.baseGroups.values()].reduce((a, g) => a + g.images.length, 0);
     document.getElementById('dupCount').textContent = state.duplicateGroups.size;
@@ -3984,6 +3999,16 @@ function renderVirtualGrid(container, files, area, initialScrollTop = null) {
  *  渲染主视图
  * ================================================ */
 function renderContent() {
+    // 未加载压缩包：不渲染任何缓存的分组/图片，也不显示左侧目录
+    if (!isZipLoaded()) {
+        els.contentArea.innerHTML = '';
+        els.contentArea.dataset.currentTab = state.currentTab;
+        hideGroupSidebar();
+        updateTabActions();
+        updateBackToTopBtn();
+        return;
+    }
+    
     const prevTab = els.contentArea.dataset.currentTab || state.currentTab;
     const currentScrollTop = els.contentArea.scrollTop;
     
@@ -8343,6 +8368,8 @@ async function resetWorkProgress() {
         els.openZipBtn.textContent = '📁 打开压缩包';
         els.fileInput.value = '';
         document.querySelector('[data-tab="search"]').style.display = 'none';
+        state.currentTab = 'pending';
+        renderAll();
     } finally {
         state.isProcessing = false;
     }
@@ -8364,10 +8391,47 @@ function renderAll() {
 }
 
 /* ================================================
+ *  阈值本地持久化（刷新后保持上次的值）
+ * ================================================ */
+const THRESHOLD_STORAGE_KEY = 'pc_algo_thresholds';
+
+function loadThresholdPrefs() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(THRESHOLD_STORAGE_KEY) || 'null');
+        if (saved) {
+            const clamp = v => Math.max(0, Math.min(32, parseInt(v, 10)));
+            if (Number.isFinite(clamp(saved.fast))) state.algoThresholds.fast = clamp(saved.fast);
+            if (Number.isFinite(clamp(saved.precise))) state.algoThresholds.precise = clamp(saved.precise);
+            if (saved.mode === 'fast' || saved.mode === 'precise') state.algoMode = saved.mode;
+        }
+    } catch (e) { /* 本地配置损坏时忽略，使用默认值 */ }
+    
+    if (!els.threshold) return;
+    const value = state.algoThresholds[state.algoMode] ?? 8;
+    els.threshold.value = value;
+    els.thresholdVal.textContent = value;
+    const fastBtn = document.getElementById('modeFast');
+    const preciseBtn = document.getElementById('modePrecise');
+    if (fastBtn) fastBtn.classList.toggle('active', state.algoMode === 'fast');
+    if (preciseBtn) preciseBtn.classList.toggle('active', state.algoMode === 'precise');
+}
+
+function saveThresholdPrefs() {
+    try {
+        localStorage.setItem(THRESHOLD_STORAGE_KEY, JSON.stringify({
+            fast: state.algoThresholds.fast,
+            precise: state.algoThresholds.precise,
+            mode: state.algoMode
+        }));
+    } catch (e) { /* localStorage 不可用时忽略 */ }
+}
+
+/* ================================================
  *  事件绑定
  * ================================================ */
 function bindEvents() {
     initElements();
+    loadThresholdPrefs();
     setupDragAndDrop();
     initCustomDragSupport();
     setupBaseFloatScroll();
@@ -8441,6 +8505,8 @@ function bindEvents() {
     
     document.querySelectorAll('.tab[data-tab]').forEach(tab => {
         tab.addEventListener('click', () => {
+            // 还没加载压缩包时不允许切换到其他标签，避免展示上次缓存
+            if (!isZipLoaded() && tab.dataset.tab !== 'pending') return;
             if (tab.dataset.tab === 'search' && state.searchResults.length === 0) return;
             state.currentTab = tab.dataset.tab;
             state.selectedFiles.clear();
@@ -8589,6 +8655,7 @@ function bindEvents() {
             els.threshold.value = state.algoThresholds.fast;
             els.thresholdVal.textContent = state.algoThresholds.fast;
         }
+        saveThresholdPrefs();
     });
     
     document.getElementById('modePrecise').addEventListener('click', () => {
@@ -8604,6 +8671,7 @@ function bindEvents() {
             els.threshold.value = state.algoThresholds.precise;
             els.thresholdVal.textContent = state.algoThresholds.precise;
         }
+        saveThresholdPrefs();
     });
     
     els.searchInput.addEventListener('keydown', (e) => {
@@ -8619,6 +8687,7 @@ function bindEvents() {
         if (state.algoMode) {
             state.algoThresholds[state.algoMode] = parseInt(els.threshold.value);
         }
+        saveThresholdPrefs();
     });
     
     els.includeClassified.addEventListener('change', () => {
