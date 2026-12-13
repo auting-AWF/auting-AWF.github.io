@@ -235,16 +235,197 @@ input[type="file"] { position: absolute; left: -9999px; opacity: 0; pointer-even
     flex: 1;
     overflow: hidden;
     position: relative;
+    display: flex;
 }
 .content {
     height: 100%;
     overflow-y: auto;
     padding: 16px;
+    flex: 1;
+    min-width: 0;
 }
 .content::-webkit-scrollbar { width: 8px; }
 .content::-webkit-scrollbar-track { background: transparent; }
 .content::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
 .content::-webkit-scrollbar-thumb:hover { background: var(--border-light); }
+
+/* ============ 左侧分组目录 ============ */
+.group-sidebar {
+    width: 232px;
+    flex: 0 0 232px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+.group-sidebar.collapsed { display: none; }
+.sidebar-header {
+    padding: 8px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: 0.5px;
+}
+.sidebar-header button {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 11px;
+    padding: 2px 6px;
+    line-height: 1.4;
+}
+.sidebar-header button:hover { color: var(--text); border-color: var(--border-light); }
+.sidebar-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 6px;
+}
+.sidebar-body::-webkit-scrollbar { width: 6px; }
+.sidebar-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+.sidebar-section {
+    font-size: 11px;
+    color: var(--text-muted);
+    padding: 8px 6px 4px;
+    letter-spacing: 0.5px;
+}
+.sidebar-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 7px;
+    border-radius: 6px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    min-width: 0;
+}
+.sidebar-item:hover { background: var(--surface-light); color: var(--text); }
+.sidebar-item.active {
+    background: rgba(74, 158, 255, 0.16);
+    color: var(--accent);
+}
+.sidebar-item.sub {
+    padding-left: 18px;
+    font-size: 11.5px;
+}
+.sidebar-item .s-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.sidebar-item .s-count {
+    font-size: 10px;
+    color: var(--text-muted);
+    background: var(--border);
+    border-radius: 8px;
+    padding: 1px 6px;
+    flex-shrink: 0;
+}
+.sidebar-item.active .s-count { background: rgba(74,158,255,0.3); color: #cfe6ff; }
+.sidebar-empty {
+    font-size: 11px;
+    color: var(--text-muted);
+    padding: 6px;
+    text-align: center;
+}
+.sidebar-open-btn {
+    display: none;
+}
+.sidebar-open-btn.show { display: inline-flex; }
+
+/* ============ 重复组：基准图主卡 + 可横滑缩略图带 ============ */
+.dup-view {
+    display: flex;
+    gap: 10px;
+    align-items: stretch;
+    padding: 8px;
+}
+.dup-main {
+    flex: 0 0 140px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.dup-main .image-card { width: 140px; height: 140px; flex: none; }
+.dup-main-meta {
+    font-size: 11px;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.dup-strip-wrap {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+}
+.dup-strip {
+    position: relative;
+    overflow-x: auto;
+    overflow-y: hidden;
+    width: 100%;
+    height: 88px;
+}
+.dup-strip::-webkit-scrollbar { height: 6px; }
+.dup-strip::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+.dup-strip-inner {
+    position: relative;
+    height: 78px;
+}
+.dup-strip .image-card {
+    position: absolute;
+    top: 0;
+    width: 72px;
+    height: 72px;
+    border-radius: 6px;
+}
+.dup-strip .image-card .filename {
+    font-size: 9px;
+    padding: 2px 4px;
+    -webkit-line-clamp: 1;
+    max-height: 1.4em;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.dup-strip-empty {
+    font-size: 11px;
+    color: var(--text-muted);
+    padding: 24px 8px;
+}
+.dup-expanded {
+    margin: 0 8px 8px;
+    padding: 8px;
+    border-top: 1px dashed var(--border);
+    overflow-y: auto;
+}
+.dup-expanded::-webkit-scrollbar { width: 6px; }
+.dup-expanded::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+.dup-expand-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 11px;
+    padding: 3px 8px;
+    white-space: nowrap;
+}
+.dup-expand-btn:hover { color: var(--accent); border-color: var(--accent); }
+.dup-expand-btn.active { background: rgba(74,158,255,0.16); color: var(--accent); border-color: var(--accent); }
+@media (max-width: 900px) {
+    .group-sidebar { position: absolute; left: 0; top: 0; bottom: 0; z-index: 45; box-shadow: 0 0 24px rgba(0,0,0,0.5); }
+}
 
 /* ============ 图片网格 ============ */
 .grid-container {
@@ -396,7 +577,7 @@ input[type="file"] { position: absolute; left: -9999px; opacity: 0; pointer-even
     background: #111;
 }
 
-/* ============ 基准图备注（缩略图缩小到左上角 30%，其余区域显示备注） ============ */
+/* ============ 基准图备注（缩略图缩小到左上角 45%，其余区域显示备注） ============ */
 .image-card.has-note {
     background: linear-gradient(160deg, rgba(74,158,255,0.10), var(--surface-light) 55%);
     border: 1px solid var(--border-light);
@@ -411,7 +592,7 @@ input[type="file"] { position: absolute; left: -9999px; opacity: 0; pointer-even
 }
 .image-card.has-note .thumb {
     float: left;
-    width: 30%;
+    width: 45%;
     height: auto;
     aspect-ratio: 1 / 1;
     object-fit: cover;
@@ -437,6 +618,8 @@ input[type="file"] { position: absolute; left: -9999px; opacity: 0; pointer-even
     overflow: hidden;
     -webkit-line-clamp: unset;
 }
+/* 备注卡片里状态角标会压住备注文字，基准组内无需重复提示 */
+.image-card.has-note .badge { display: none; }
 .folder-group.jump-flash {
     animation: jumpFlash 0.9s ease-out 2;
 }
@@ -1396,6 +1579,7 @@ input[type="file"] { position: absolute; left: -9999px; opacity: 0; pointer-even
         <span class="count" id="searchCount">0</span>
     </div>
     <div class="tab-actions">
+        <button class="btn sidebar-open-btn" id="sidebarOpenBtn" title="展开分组目录">📚 目录</button>
         <button class="btn back-top-btn" id="backToTopBtn" title="回到顶部" style="display:none;">⬆️</button>
         <button class="btn" id="multiSelectBtn" style="display:none;">☑️ 多选模式</button>
         <button class="btn accent" id="addGroupBtn" style="display:none;">➕ 新建分组</button>
@@ -1404,6 +1588,14 @@ input[type="file"] { position: absolute; left: -9999px; opacity: 0; pointer-even
 
 <!-- 主内容区 -->
 <div class="main" id="mainArea">
+    <aside class="group-sidebar collapsed" id="groupSidebar">
+        <div class="sidebar-header">
+            <span>📚 分组目录</span>
+            <button id="sidebarCollapseBtn" title="收起目录">«</button>
+        </div>
+        <div class="sidebar-body" id="sidebarBody"></div>
+    </aside>
+    
     <div class="dropzone" id="dropzone">
         <div class="icon">📦</div>
         <div class="text">拖放 ZIP 压缩包至此</div>
@@ -2140,6 +2332,8 @@ const state = {
     baseGroups: new Map(),
     imageNotes: new Map(),          // 基准图备注：filename -> note
     includeClassified: false,       // 查重候选是否包含已归类图片（已忽略除外）
+    sidebarCollapsed: false,        // 左侧分组目录是否收起
+    sidebarAvailable: false,        // 当前页签是否显示左侧目录
     currentTab: 'pending',
     tabScrollPositions: { pending: 0, ignored: 0, base: 0, dup: 0, search: 0 },
     currentCandidateBase: null,
@@ -3453,6 +3647,10 @@ function initElements() {
     els.threshold = document.getElementById('threshold');
     els.thresholdVal = document.getElementById('thresholdVal');
     els.includeClassified = document.getElementById('includeClassified');
+    els.groupSidebar = document.getElementById('groupSidebar');
+    els.sidebarBody = document.getElementById('sidebarBody');
+    els.sidebarCollapseBtn = document.getElementById('sidebarCollapseBtn');
+    els.sidebarOpenBtn = document.getElementById('sidebarOpenBtn');
     els.tabs = document.getElementById('tabs');
     els.mainArea = document.getElementById('mainArea');
     els.dropzone = document.getElementById('dropzone');
@@ -3804,12 +4002,16 @@ function renderContent() {
     
     if (tab === 'search') {
         renderSearchResults(files);
+        hideGroupSidebar();
     } else if (tab === 'base') {
         renderBaseGroups();
+        renderGroupSidebar();
     } else if (tab === 'dup') {
         renderDuplicateGroups();
+        renderGroupSidebar();
     } else {
         renderVirtualGrid(els.contentArea, files, tab, savedScrollTop);
+        hideGroupSidebar();
     }
     
     els.contentArea.dataset.currentTab = tab;
@@ -3819,6 +4021,7 @@ function renderContent() {
         els.contentArea.scrollTop = Math.min(savedScrollTop, Math.max(0, maxScroll));
     }
     updateBackToTopBtn();
+    updateSidebarActive();
     
     // 如果正在拖拽且当前在基准组tab，为图片添加拖放目标
     if (state.currentTab === 'base' && (state.dragSource || state.batchDragActive)) {
@@ -3986,6 +4189,347 @@ function renderBaseGroups() {
     }
 }
 
+/* ================================================
+ *  重复组子面板：基准图主卡 + 可横滑缩略图带（虚拟渲染）
+ * ================================================ */
+function setupDupStrip(strip, inner, files) {
+    strip.innerHTML = '';
+    inner.innerHTML = '';
+    if (files.length === 0) {
+        strip.style.height = 'auto';
+        strip.appendChild(Object.assign(document.createElement('div'), {
+            className: 'dup-strip-empty',
+            textContent: '暂无重复图，可把待处理图片拖到基准图上'
+        }));
+        return;
+    }
+    
+    const CARD = 72, GAP = 6, STEP = CARD + GAP;
+    strip.style.height = '88px';
+    inner.style.width = (files.length * STEP) + 'px';
+    inner.style.height = '78px';
+    strip.appendChild(inner);
+    
+    const rendered = new Map();
+    const renderWindow = () => {
+        const width = strip.clientWidth || 600;
+        const left = strip.scrollLeft;
+        const start = Math.max(0, Math.floor(left / STEP) - 3);
+        const end = Math.min(files.length, Math.ceil((left + width) / STEP) + 3);
+        for (const [idx, card] of [...rendered]) {
+            if (idx < start || idx >= end) {
+                card.remove();
+                rendered.delete(idx);
+            }
+        }
+        for (let i = start; i < end; i++) {
+            if (rendered.has(i)) continue;
+            const filename = files[i];
+            const card = createImageCard(filename, { area: 'dup', immediate: true });
+            card.classList.add('duplicate');
+            card.style.left = (i * STEP) + 'px';
+            if (state.multiSelectMode && state.selectedFiles.has(filename)) {
+                card.classList.add('multi-selected');
+            }
+            inner.appendChild(card);
+            rendered.set(i, card);
+        }
+    };
+    
+    let rafId = 0;
+    strip.addEventListener('scroll', () => {
+        if (rafId) return;
+        rafId = requestAnimationFrame(() => { rafId = 0; renderWindow(); });
+    }, { passive: true });
+    strip._renderWindow = renderWindow;
+    renderWindow();
+}
+
+/* 展开后才铺开全部重复图；数量多时用虚拟滚动，避免一次渲染上千张卡片 */
+function renderDupExpanded(container, files) {
+    container.innerHTML = '';
+    container.style.height = '';
+    if (files.length === 0) {
+        container.innerHTML = '<div class="dup-strip-empty">暂无重复图</div>';
+        return;
+    }
+    if (files.length > 24) {
+        container.style.height = '480px';
+        renderVirtualGrid(container, files, 'dup');
+        return;
+    }
+    const grid = document.createElement('div');
+    grid.className = 'image-grid';
+    grid.style.gridTemplateColumns = 'repeat(auto-fill, minmax(120px, 1fr))';
+    grid.style.gap = '8px';
+    files.forEach(filename => {
+        const dupCard = createImageCard(filename, { area: 'dup', immediate: true });
+        dupCard.classList.add('duplicate');
+        if (state.multiSelectMode && state.selectedFiles.has(filename)) {
+            dupCard.classList.add('multi-selected');
+        }
+        grid.appendChild(dupCard);
+    });
+    container.appendChild(grid);
+}
+
+function createDuplicateSubFolder(dupGid, dupGroup) {
+    const subFolder = document.createElement('div');
+    subFolder.className = 'folder-group';
+    subFolder.dataset.groupId = dupGid;
+    subFolder.style.marginLeft = '12px';
+    subFolder.style.marginBottom = '8px';
+    subFolder.style.border = '1px solid var(--border-light)';
+    
+    if (state.collapsedFolders.has(dupGid)) {
+        subFolder.classList.add('collapsed');
+    }
+    
+    const baseThumb = thumbCache.get(dupGroup.base);
+    
+    subFolder.innerHTML = `
+        <div class="folder-header" style="padding:6px 10px;">
+            <span class="expand-icon">▼</span>
+            <div class="folder-title">
+                <img class="base-thumb-preview" data-filename="${dupGroup.base}" ${baseThumb ? `src="${baseThumb}"` : ''} 
+                     style="width:24px;height:24px;border-radius:4px;object-fit:cover;border:2px solid var(--accent);cursor:pointer;margin-right:6px;">
+                <span style="font-size:12px;color:var(--text-secondary);">基准：</span>
+                <span style="font-weight:400;font-size:12px;max-width:250px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${dupGroup.base}</span>
+            </div>
+            <span class="folder-count" style="font-size:11px;">${dupGroup.duplicates.length} 张重复</span>
+            <div class="folder-actions">
+                <button class="dup-expand-btn" data-gid="${dupGid}" title="展开/收起重复图">展开</button>
+                <button class="del-group" data-gid="${dupGid}" title="清空此分组" style="font-size:10px;">🗑️</button>
+            </div>
+        </div>
+        <div class="folder-body"></div>
+    `;
+    
+    // 子面板折叠控制
+    const subHeader = subFolder.querySelector('.folder-header');
+    subHeader.addEventListener('click', (e) => {
+        if (!e.target.closest('button') && !e.target.closest('img')) {
+            if (subFolder.classList.contains('collapsed')) {
+                subFolder.classList.remove('collapsed');
+                state.collapsedFolders.delete(dupGid);
+                const st = subFolder.querySelector('.dup-strip');
+                if (st && st._renderWindow) setTimeout(st._renderWindow, 0);
+            } else {
+                subFolder.classList.add('collapsed');
+                state.collapsedFolders.add(dupGid);
+            }
+        }
+    });
+    
+    // 基准图预览
+    const baseImg = subFolder.querySelector('.base-thumb-preview');
+    if (!baseThumb) lazyObserver.observe(baseImg);
+    baseImg.addEventListener('click', (e) => {
+        e.stopPropagation();
+        previewImage(dupGroup.base);
+    });
+    
+    // 清空单个重复组
+    subFolder.querySelector('.del-group').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (confirm(`确定清空此重复分组？所有 ${dupGroup.duplicates.length + 1} 张图片将恢复至待处理`)) {
+            dupGroup.duplicates.forEach(f => state.statusMap.set(f, 'pending'));
+            state.statusMap.set(dupGroup.base, 'pending');
+            state.duplicateGroups.delete(dupGid);
+            state.collapsedFolders.delete(dupGid);
+            saveState();
+            renderAll();
+        }
+    });
+    
+    const subBody = subFolder.querySelector('.folder-body');
+    const dupView = document.createElement('div');
+    dupView.className = 'dup-view';
+    
+    const dupMain = document.createElement('div');
+    dupMain.className = 'dup-main';
+    const baseCard = createImageCard(dupGroup.base, { area: 'dup', immediate: true });
+    baseCard.classList.add('base');
+    baseCard.querySelector('.filename').textContent = '⭐ ' + dupGroup.base;
+    if (!baseCard.querySelector('.badge')) {
+        const badge = document.createElement('span');
+        badge.className = 'badge';
+        badge.textContent = '基准';
+        baseCard.appendChild(badge);
+    }
+    dupMain.appendChild(baseCard);
+    const dupMeta = document.createElement('div');
+    dupMeta.className = 'dup-main-meta';
+    dupMeta.textContent = `重复图 ${dupGroup.duplicates.length} 张`;
+    dupMain.appendChild(dupMeta);
+    dupView.appendChild(dupMain);
+    
+    const stripWrap = document.createElement('div');
+    stripWrap.className = 'dup-strip-wrap';
+    const strip = document.createElement('div');
+    strip.className = 'dup-strip';
+    const stripInner = document.createElement('div');
+    stripInner.className = 'dup-strip-inner';
+    strip.appendChild(stripInner);
+    stripWrap.appendChild(strip);
+    dupView.appendChild(stripWrap);
+    subBody.appendChild(dupView);
+    setupDupStrip(strip, stripInner, dupGroup.duplicates);
+    
+    const expanded = document.createElement('div');
+    expanded.className = 'dup-expanded';
+    expanded.style.display = 'none';
+    subBody.appendChild(expanded);
+    
+    // 默认全部收进缩略图带，点"展开"才铺开（数量多时走虚拟滚动）
+    const expandBtn = subFolder.querySelector('.dup-expand-btn');
+    let expandedOn = false;
+    expandBtn.textContent = `展开 (${dupGroup.duplicates.length})`;
+    expandBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        expandedOn = !expandedOn;
+        expandBtn.classList.toggle('active', expandedOn);
+        expandBtn.textContent = expandedOn ? '收起' : `展开 (${dupGroup.duplicates.length})`;
+        if (!expandedOn) {
+            expanded.style.display = 'none';
+            return;
+        }
+        // 先显示再渲染，保证虚拟网格取到真实宽度
+        expanded.style.display = 'block';
+        if (!expanded.dataset.rendered) {
+            renderDupExpanded(expanded, dupGroup.duplicates);
+            expanded.dataset.rendered = '1';
+        }
+    });
+    
+    return subFolder;
+}
+
+/* ================================================
+ *  左侧分组目录
+ * ================================================ */
+function setSidebarVisible(visible) {
+    state.sidebarAvailable = visible;
+    const collapsed = !visible || state.sidebarCollapsed;
+    els.groupSidebar.classList.toggle('collapsed', collapsed);
+    els.sidebarOpenBtn.classList.toggle('show', visible && state.sidebarCollapsed);
+}
+
+function hideGroupSidebar() {
+    setSidebarVisible(false);
+}
+
+function renderGroupSidebar() {
+    if (!els.sidebarBody) return;
+    const items = [];
+    const sec = (text) => items.push(`<div class="sidebar-section">${text}</div>`);
+    const item = (target, icon, name, count, sub) =>
+        items.push(`<div class="sidebar-item${sub ? ' sub' : ''}" data-target="${target}" title="${escapeHtml(name)}"><span>${icon}</span><span class="s-name">${escapeHtml(name)}</span>${count != null ? `<span class="s-count">${count}</span>` : ''}</div>`);
+    
+    if (state.currentTab === 'base') {
+        sec(`基准组 (${state.baseGroups.size})`);
+        if (state.baseGroups.size === 0) items.push('<div class="sidebar-empty">暂无基准组</div>');
+        for (const [gid, group] of state.baseGroups) {
+            item(gid, '📁', group.name, group.images.length, false);
+        }
+    } else if (state.currentTab === 'dup') {
+        // 与重复组页保持一致的归类方式
+        const map = new Map();
+        const orphans = [];
+        for (const [dupGid, dg] of state.duplicateGroups) {
+            let found = false;
+            for (const [gid, g] of state.baseGroups) {
+                if (g.images.includes(dg.base)) {
+                    if (!map.has(gid)) map.set(gid, []);
+                    map.get(gid).push(dupGid);
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) orphans.push(dupGid);
+        }
+        sec(`基准组 (${map.size})`);
+        if (map.size === 0) items.push('<div class="sidebar-empty">暂无重复组</div>');
+        for (const [gid, dupGids] of map) {
+            const g = state.baseGroups.get(gid);
+            if (!g) continue;
+            const dupCount = dupGids.reduce((a, id) => a + (state.duplicateGroups.get(id)?.duplicates.length || 0), 0);
+            item(`base_${gid}`, '📁', g.name, dupCount, false);
+            for (const dupGid of dupGids) {
+                const dg = state.duplicateGroups.get(dupGid);
+                if (!dg) continue;
+                item(dupGid, '🔄', dg.base, dg.duplicates.length, true);
+            }
+        }
+        if (orphans.length) {
+            const orphanCount = orphans.reduce((a, id) => a + (state.duplicateGroups.get(id)?.duplicates.length || 0), 0);
+            sec('未分组');
+            item('base_orphan', '📄', '未分组', orphanCount, false);
+            for (const dupGid of orphans) {
+                const dg = state.duplicateGroups.get(dupGid);
+                if (!dg) continue;
+                item(dupGid, '🔄', dg.base, dg.duplicates.length, true);
+            }
+        }
+    } else {
+        hideGroupSidebar();
+        return;
+    }
+    
+    els.sidebarBody.innerHTML = items.join('');
+    setSidebarVisible(true);
+    updateSidebarActive();
+}
+
+function updateSidebarActive() {
+    if (!state.sidebarAvailable || !els.sidebarBody) return;
+    const nodes = [...els.contentArea.querySelectorAll('[data-group-id]')];
+    if (nodes.length === 0) return;
+    const top = els.contentArea.getBoundingClientRect().top + 80;
+    let active = null;
+    for (const el of nodes) {
+        if (el.getBoundingClientRect().top <= top) active = el;
+    }
+    if (!active) active = nodes[0];
+    const target = active ? active.dataset.groupId : null;
+    els.sidebarBody.querySelectorAll('.sidebar-item').forEach(item => {
+        item.classList.toggle('active', item.dataset.target === target);
+    });
+}
+
+function expandGroupElement(id) {
+    const el = els.contentArea.querySelector(`[data-group-id="${CSS.escape(id)}"]`);
+    if (!el) return null;
+    if (el.classList.contains('collapsed')) {
+        el.classList.remove('collapsed');
+        state.collapsedFolders.delete(id);
+        const strip = el.querySelector('.dup-strip');
+        if (strip && strip._renderWindow) setTimeout(strip._renderWindow, 0);
+    }
+    return el;
+}
+
+function scrollToGroupTarget(target) {
+    if (!target) return;
+    let el;
+    if (state.currentTab === 'dup' && !target.startsWith('base_')) {
+        const dg = state.duplicateGroups.get(target);
+        if (dg) {
+            for (const [gid, g] of state.baseGroups) {
+                if (g.images.includes(dg.base)) { expandGroupElement(`base_${gid}`); break; }
+            }
+        }
+        el = expandGroupElement(target);
+    } else {
+        el = expandGroupElement(target);
+    }
+    if (!el) return;
+    el.scrollIntoView({ block: state.currentTab === 'base' ? 'start' : 'center' });
+    el.classList.add('jump-flash');
+    setTimeout(() => el.classList.remove('jump-flash'), 2000);
+    updateSidebarActive();
+}
+
 function renderDuplicateGroups() {
     els.contentArea.innerHTML = '';
     
@@ -4099,103 +4643,7 @@ function renderDuplicateGroups() {
         for (const dupGid of dupGids) {
             const dupGroup = state.duplicateGroups.get(dupGid);
             if (!dupGroup) continue;
-            
-            const subFolder = document.createElement('div');
-            subFolder.className = 'folder-group';
-            subFolder.dataset.groupId = dupGid;
-            subFolder.style.marginLeft = '12px';
-            subFolder.style.marginBottom = '8px';
-            subFolder.style.border = '1px solid var(--border-light)';
-            
-            if (state.collapsedFolders.has(dupGid)) {
-                subFolder.classList.add('collapsed');
-            }
-            
-            const baseThumb = thumbCache.get(dupGroup.base);
-            
-            subFolder.innerHTML = `
-                <div class="folder-header" style="padding:6px 10px;">
-                    <span class="expand-icon">▼</span>
-                    <div class="folder-title">
-                        <img class="base-thumb-preview" data-filename="${dupGroup.base}" ${baseThumb ? `src="${baseThumb}"` : ''} 
-                             style="width:24px;height:24px;border-radius:4px;object-fit:cover;border:2px solid var(--accent);cursor:pointer;margin-right:6px;">
-                        <span style="font-size:12px;color:var(--text-secondary);">基准：</span>
-                        <span style="font-weight:400;font-size:12px;max-width:250px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${dupGroup.base}</span>
-                    </div>
-                    <span class="folder-count" style="font-size:11px;">${dupGroup.duplicates.length} 张重复</span>
-                    <div class="folder-actions">
-                        <button class="del-group" data-gid="${dupGid}" title="清空此分组" style="font-size:10px;">🗑️</button>
-                    </div>
-                </div>
-                <div class="folder-body"></div>
-            `;
-            
-            // 子面板折叠控制
-            const subHeader = subFolder.querySelector('.folder-header');
-            subHeader.addEventListener('click', (e) => {
-                if (!e.target.closest('button') && !e.target.closest('img')) {
-                    if (subFolder.classList.contains('collapsed')) {
-                        subFolder.classList.remove('collapsed');
-                        state.collapsedFolders.delete(dupGid);
-                    } else {
-                        subFolder.classList.add('collapsed');
-                        state.collapsedFolders.add(dupGid);
-                    }
-                }
-            });
-            
-            // 基准图预览
-            const baseImg = subFolder.querySelector('.base-thumb-preview');
-            if (!baseThumb) lazyObserver.observe(baseImg);
-            baseImg.addEventListener('click', (e) => {
-                e.stopPropagation();
-                previewImage(dupGroup.base);
-            });
-            
-            // 清空单个重复组
-            subFolder.querySelector('.del-group').addEventListener('click', (e) => {
-                e.stopPropagation();
-                if (confirm(`确定清空此重复分组？所有 ${dupGroup.duplicates.length + 1} 张图片将恢复至待处理`)) {
-                    dupGroup.duplicates.forEach(f => state.statusMap.set(f, 'pending'));
-                    state.statusMap.set(dupGroup.base, 'pending');
-                    state.duplicateGroups.delete(dupGid);
-                    state.collapsedFolders.delete(dupGid);
-                    saveState();
-                    renderAll();
-                }
-            });
-            
-            const subBody = subFolder.querySelector('.folder-body');
-            
-            // 渲染基准图 + 重复图网格
-            const grid = document.createElement('div');
-            grid.className = 'image-grid';
-            grid.style.gridTemplateColumns = 'repeat(auto-fill, minmax(120px, 1fr))';
-            grid.style.gap = '8px';
-            grid.style.padding = '8px';
-            
-            const baseCard = createImageCard(dupGroup.base, { area: 'dup', immediate: true });
-            baseCard.classList.add('base');
-            baseCard.querySelector('.filename').textContent = '⭐ ' + dupGroup.base;
-            if (!baseCard.querySelector('.badge')) {
-                const badge = document.createElement('span');
-                badge.className = 'badge';
-                badge.textContent = '基准';
-                baseCard.appendChild(badge);
-            }
-            grid.appendChild(baseCard);
-            
-            dupGroup.duplicates.forEach(filename => {
-                const dupCard = createImageCard(filename, { area: 'dup', immediate: true });
-                dupCard.classList.add('duplicate');
-                if (state.multiSelectMode && state.selectedFiles.has(filename)) {
-                    dupCard.classList.add('multi-selected');
-                }
-                grid.appendChild(dupCard);
-            });
-            
-            subBody.appendChild(grid);
-            body.appendChild(subFolder);
+            body.appendChild(createDuplicateSubFolder(dupGid, dupGroup));
         }
         
         els.contentArea.appendChild(folder);
@@ -4247,99 +4695,7 @@ function renderDuplicateGroups() {
         for (const dupGid of orphanDuplicates) {
             const dupGroup = state.duplicateGroups.get(dupGid);
             if (!dupGroup) continue;
-            
-            const subFolder = document.createElement('div');
-            subFolder.className = 'folder-group';
-            subFolder.dataset.groupId = dupGid;
-            subFolder.style.marginLeft = '12px';
-            subFolder.style.marginBottom = '8px';
-            subFolder.style.border = '1px solid var(--border-light)';
-            
-            if (state.collapsedFolders.has(dupGid)) {
-                subFolder.classList.add('collapsed');
-            }
-            
-            const baseThumb = thumbCache.get(dupGroup.base);
-            
-            subFolder.innerHTML = `
-                <div class="folder-header" style="padding:6px 10px;">
-                    <span class="expand-icon">▼</span>
-                    <div class="folder-title">
-                        <img class="base-thumb-preview" data-filename="${dupGroup.base}" ${baseThumb ? `src="${baseThumb}"` : ''} 
-                             style="width:24px;height:24px;border-radius:4px;object-fit:cover;border:2px solid var(--accent);cursor:pointer;margin-right:6px;">
-                        <span style="font-size:12px;color:var(--text-secondary);">基准：</span>
-                        <span style="font-weight:400;font-size:12px;max-width:250px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${dupGroup.base}</span>
-                    </div>
-                    <span class="folder-count" style="font-size:11px;">${dupGroup.duplicates.length} 张重复</span>
-                    <div class="folder-actions">
-                        <button class="del-group" data-gid="${dupGid}" title="清空此分组" style="font-size:10px;">🗑️</button>
-                    </div>
-                </div>
-                <div class="folder-body"></div>
-            `;
-            
-            const subHeader = subFolder.querySelector('.folder-header');
-            subHeader.addEventListener('click', (e) => {
-                if (!e.target.closest('button') && !e.target.closest('img')) {
-                    if (subFolder.classList.contains('collapsed')) {
-                        subFolder.classList.remove('collapsed');
-                        state.collapsedFolders.delete(dupGid);
-                    } else {
-                        subFolder.classList.add('collapsed');
-                        state.collapsedFolders.add(dupGid);
-                    }
-                }
-            });
-            
-            const baseImg = subFolder.querySelector('.base-thumb-preview');
-            if (!baseThumb) lazyObserver.observe(baseImg);
-            baseImg.addEventListener('click', (e) => {
-                e.stopPropagation();
-                previewImage(dupGroup.base);
-            });
-            
-            subFolder.querySelector('.del-group').addEventListener('click', (e) => {
-                e.stopPropagation();
-                if (confirm(`确定清空此重复分组？所有 ${dupGroup.duplicates.length + 1} 张图片将恢复至待处理`)) {
-                    dupGroup.duplicates.forEach(f => state.statusMap.set(f, 'pending'));
-                    state.statusMap.set(dupGroup.base, 'pending');
-                    state.duplicateGroups.delete(dupGid);
-                    state.collapsedFolders.delete(dupGid);
-                    saveState();
-                    renderAll();
-                }
-            });
-            
-            const subBody = subFolder.querySelector('.folder-body');
-            
-            const grid = document.createElement('div');
-            grid.className = 'image-grid';
-            grid.style.gridTemplateColumns = 'repeat(auto-fill, minmax(120px, 1fr))';
-            grid.style.gap = '8px';
-            grid.style.padding = '8px';
-            
-            const baseCard = createImageCard(dupGroup.base, { area: 'dup', immediate: true });
-            baseCard.classList.add('base');
-            baseCard.querySelector('.filename').textContent = '⭐ ' + dupGroup.base;
-            if (!baseCard.querySelector('.badge')) {
-                const badge = document.createElement('span');
-                badge.className = 'badge';
-                badge.textContent = '基准';
-                baseCard.appendChild(badge);
-            }
-            grid.appendChild(baseCard);
-            
-            dupGroup.duplicates.forEach(filename => {
-                const dupCard = createImageCard(filename, { area: 'dup', immediate: true });
-                dupCard.classList.add('duplicate');
-                if (state.multiSelectMode && state.selectedFiles.has(filename)) {
-                    dupCard.classList.add('multi-selected');
-                }
-                grid.appendChild(dupCard);
-            });
-            
-            subBody.appendChild(grid);
-            orphanBody.appendChild(subFolder);
+            orphanBody.appendChild(createDuplicateSubFolder(dupGid, dupGroup));
         }
         
         els.contentArea.appendChild(orphanFolder);
@@ -5432,6 +5788,7 @@ function jumpToDuplicateGroup(baseFilename) {
         el.scrollIntoView({ block: 'center' });
         el.classList.add('jump-flash');
         setTimeout(() => el.classList.remove('jump-flash'), 2000);
+        updateSidebarActive();
     });
 }
 
@@ -8020,7 +8377,24 @@ function bindEvents() {
         if (state.tabScrollPositions[state.currentTab] !== undefined) {
             state.tabScrollPositions[state.currentTab] = els.contentArea.scrollTop;
         }
+        updateSidebarActive();
     }, { passive: true });
+    
+    // 左侧分组目录：收起/展开 + 点击定位
+    if (window.innerWidth < 1000) state.sidebarCollapsed = true;
+    els.sidebarCollapseBtn.addEventListener('click', () => {
+        state.sidebarCollapsed = true;
+        setSidebarVisible(state.sidebarAvailable);
+    });
+    els.sidebarOpenBtn.addEventListener('click', () => {
+        state.sidebarCollapsed = false;
+        setSidebarVisible(state.sidebarAvailable);
+    });
+    els.sidebarBody.addEventListener('click', (e) => {
+        const item = e.target.closest('.sidebar-item');
+        if (!item) return;
+        scrollToGroupTarget(item.dataset.target);
+    });
     
     els.fileInput.addEventListener('change', async (e) => {
         const file = e.target.files[0];
@@ -8311,6 +8685,10 @@ function bindEvents() {
     }, { passive: false, capture: true });
     
     window.addEventListener('resize', () => {
+        if (window.innerWidth < 1000 && !state.sidebarCollapsed) {
+            state.sidebarCollapsed = true;
+            setSidebarVisible(state.sidebarAvailable);
+        }
         if (state.currentTab === 'pending' || state.currentTab === 'ignored') {
             renderContent();
         }
