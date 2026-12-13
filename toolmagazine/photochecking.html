@@ -312,9 +312,23 @@ input[type="file"] { position: absolute; left: -9999px; opacity: 0; pointer-even
     color: var(--accent);
 }
 .sidebar-item.sub {
-    padding-left: 18px;
+    padding-left: 7px;
     font-size: 11.5px;
 }
+.s-caret {
+    width: 14px;
+    flex-shrink: 0;
+    text-align: center;
+    font-size: 9px;
+    line-height: 1;
+    color: var(--text-muted);
+    cursor: pointer;
+    user-select: none;
+    border-radius: 3px;
+    padding: 2px 0;
+}
+.s-caret:hover { color: var(--accent); background: rgba(74, 158, 255, 0.14); }
+.s-caret-spacer { width: 14px; flex-shrink: 0; }
 .sidebar-item .s-name {
     flex: 1;
     min-width: 0;
@@ -2333,6 +2347,7 @@ const state = {
     imageNotes: new Map(),          // 基准图备注：filename -> note
     includeClassified: false,       // 查重候选是否包含已归类图片（已忽略除外）
     sidebarCollapsed: false,        // 左侧分组目录是否收起
+    sidebarCollapsedNodes: new Set(), // 目录中已折叠的父节点 id
     sidebarAvailable: false,        // 当前页签是否显示左侧目录
     currentTab: 'pending',
     tabScrollPositions: { pending: 0, ignored: 0, base: 0, dup: 0, search: 0 },
@@ -4448,8 +4463,16 @@ function renderGroupSidebar() {
     if (!els.sidebarBody) return;
     const items = [];
     const sec = (text) => items.push(`<div class="sidebar-section">${text}</div>`);
-    const item = (target, icon, name, count, sub) =>
-        items.push(`<div class="sidebar-item${sub ? ' sub' : ''}" data-target="${target}" title="${escapeHtml(name)}"><span>${icon}</span><span class="s-name">${escapeHtml(name)}</span>${count != null ? `<span class="s-count">${count}</span>` : ''}</div>`);
+    const item = (target, icon, name, count, sub, nodeId = null, hasChildren = false) => {
+        const collapsed = nodeId ? state.sidebarCollapsedNodes.has(nodeId) : false;
+        let lead = '';
+        if (hasChildren) {
+            lead = `<span class="s-caret" data-toggle="${nodeId}" title="${collapsed ? '展开' : '收起'}">${collapsed ? '▶' : '▼'}</span>`;
+        } else if (sub) {
+            lead = '<span class="s-caret-spacer"></span>';
+        }
+        items.push(`<div class="sidebar-item${sub ? ' sub' : ''}" data-target="${target}"${nodeId ? ` data-node="${nodeId}"` : ''} title="${escapeHtml(name)}">${lead}<span>${icon}</span><span class="s-name">${escapeHtml(name)}</span>${count != null ? `<span class="s-count">${count}</span>` : ''}</div>`);
+    };
     
     if (state.currentTab === 'base') {
         sec(`基准组 (${state.baseGroups.size})`);
@@ -4478,22 +4501,28 @@ function renderGroupSidebar() {
         for (const [gid, dupGids] of map) {
             const g = state.baseGroups.get(gid);
             if (!g) continue;
+            const nodeId = `base_${gid}`;
             const dupCount = dupGids.reduce((a, id) => a + (state.duplicateGroups.get(id)?.duplicates.length || 0), 0);
-            item(`base_${gid}`, '📁', g.name, dupCount, false);
-            for (const dupGid of dupGids) {
-                const dg = state.duplicateGroups.get(dupGid);
-                if (!dg) continue;
-                item(dupGid, '🔄', dg.base, dg.duplicates.length, true);
+            item(nodeId, '📁', g.name, dupCount, false, nodeId, true);
+            if (!state.sidebarCollapsedNodes.has(nodeId)) {
+                for (const dupGid of dupGids) {
+                    const dg = state.duplicateGroups.get(dupGid);
+                    if (!dg) continue;
+                    item(dupGid, '🔄', dg.base, dg.duplicates.length, true);
+                }
             }
         }
         if (orphans.length) {
             const orphanCount = orphans.reduce((a, id) => a + (state.duplicateGroups.get(id)?.duplicates.length || 0), 0);
+            const orphanNodeId = 'base_orphan';
             sec('未分组');
-            item('base_orphan', '📄', '未分组', orphanCount, false);
-            for (const dupGid of orphans) {
-                const dg = state.duplicateGroups.get(dupGid);
-                if (!dg) continue;
-                item(dupGid, '🔄', dg.base, dg.duplicates.length, true);
+            item(orphanNodeId, '📄', '未分组', orphanCount, false, orphanNodeId, true);
+            if (!state.sidebarCollapsedNodes.has(orphanNodeId)) {
+                for (const dupGid of orphans) {
+                    const dg = state.duplicateGroups.get(dupGid);
+                    if (!dg) continue;
+                    item(dupGid, '🔄', dg.base, dg.duplicates.length, true);
+                }
             }
         }
     } else {
@@ -4504,6 +4533,17 @@ function renderGroupSidebar() {
     els.sidebarBody.innerHTML = items.join('');
     setSidebarVisible(true);
     updateSidebarActive();
+}
+
+/* 目录父节点的展开/收起（状态记录在 localStorage，刷新后仍保留） */
+function toggleSidebarNode(nodeId) {
+    if (!nodeId) return;
+    if (state.sidebarCollapsedNodes.has(nodeId)) state.sidebarCollapsedNodes.delete(nodeId);
+    else state.sidebarCollapsedNodes.add(nodeId);
+    saveSidebarPrefs();
+    const top = els.sidebarBody.scrollTop;
+    renderGroupSidebar();
+    els.sidebarBody.scrollTop = top;
 }
 
 function updateSidebarActive() {
@@ -4534,6 +4574,18 @@ function expandGroupElement(id) {
     return el;
 }
 
+/* 把目标分组对齐到滚动区顶部（保留一点间距，避免贴住顶部栏） */
+function scrollGroupToTop(el, smooth = true) {
+    if (!el) return;
+    const container = els.contentArea;
+    const offset = 8;
+    const top = el.getBoundingClientRect().top
+        - container.getBoundingClientRect().top
+        + container.scrollTop
+        - offset;
+    container.scrollTo({ top: Math.max(0, top), behavior: smooth ? 'smooth' : 'auto' });
+}
+
 function scrollToGroupTarget(target) {
     if (!target) return;
     let el;
@@ -4549,7 +4601,7 @@ function scrollToGroupTarget(target) {
         el = expandGroupElement(target);
     }
     if (!el) return;
-    el.scrollIntoView({ block: state.currentTab === 'base' ? 'start' : 'center' });
+    scrollGroupToTop(el);
     el.classList.add('jump-flash');
     setTimeout(() => el.classList.remove('jump-flash'), 2000);
     updateSidebarActive();
@@ -5810,7 +5862,7 @@ function jumpToDuplicateGroup(baseFilename) {
     requestAnimationFrame(() => {
         const el = els.contentArea.querySelector(`[data-group-id="${targetDupGid}"]`);
         if (!el) return;
-        el.scrollIntoView({ block: 'center' });
+        scrollGroupToTop(el, false);
         el.classList.add('jump-flash');
         setTimeout(() => el.classList.remove('jump-flash'), 2000);
         updateSidebarActive();
@@ -8427,11 +8479,32 @@ function saveThresholdPrefs() {
 }
 
 /* ================================================
+ *  左侧目录折叠状态持久化
+ * ================================================ */
+const SIDEBAR_STORAGE_KEY = 'pc_sidebar_collapsed_nodes';
+
+function loadSidebarPrefs() {
+    try {
+        const saved = JSON.parse(localStorage.getItem(SIDEBAR_STORAGE_KEY) || '[]');
+        if (Array.isArray(saved)) {
+            state.sidebarCollapsedNodes = new Set(saved.map(String));
+        }
+    } catch (e) { /* 本地配置损坏时忽略 */ }
+}
+
+function saveSidebarPrefs() {
+    try {
+        localStorage.setItem(SIDEBAR_STORAGE_KEY, JSON.stringify([...state.sidebarCollapsedNodes]));
+    } catch (e) { /* localStorage 不可用时忽略 */ }
+}
+
+/* ================================================
  *  事件绑定
  * ================================================ */
 function bindEvents() {
     initElements();
     loadThresholdPrefs();
+    loadSidebarPrefs();
     setupDragAndDrop();
     initCustomDragSupport();
     setupBaseFloatScroll();
@@ -8455,6 +8528,12 @@ function bindEvents() {
         setSidebarVisible(state.sidebarAvailable);
     });
     els.sidebarBody.addEventListener('click', (e) => {
+        const caret = e.target.closest('.s-caret');
+        if (caret) {
+            e.stopPropagation();
+            toggleSidebarNode(caret.dataset.toggle);
+            return;
+        }
         const item = e.target.closest('.sidebar-item');
         if (!item) return;
         scrollToGroupTarget(item.dataset.target);
