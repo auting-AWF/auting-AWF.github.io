@@ -130,6 +130,22 @@ input[type="file"] { position: absolute; left: -9999px; opacity: 0; pointer-even
     width: 100px;
     accent-color: var(--accent);
 }
+.scope-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+}
+.scope-toggle:hover { color: var(--text); }
+.scope-toggle input {
+    accent-color: var(--accent);
+    cursor: pointer;
+    margin: 0;
+}
 
 .algo-btn {
     background: transparent;
@@ -378,6 +394,55 @@ input[type="file"] { position: absolute; left: -9999px; opacity: 0; pointer-even
     border-radius: 6px;
     object-fit: cover;
     background: #111;
+}
+
+/* ============ 基准图备注（缩略图缩小到左上角 30%，其余区域显示备注） ============ */
+.image-card.has-note {
+    background: linear-gradient(160deg, rgba(74,158,255,0.10), var(--surface-light) 55%);
+    border: 1px solid var(--border-light);
+}
+.image-card.has-note .note-body {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 26px;
+    overflow: hidden;
+}
+.image-card.has-note .thumb {
+    float: left;
+    width: 30%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    border-radius: 6px;
+    margin: 5px 6px 4px 5px;
+}
+.image-card.has-note .note-text {
+    font-size: 15px;
+    line-height: 1.3;
+    font-weight: 600;
+    color: var(--text);
+    padding: 5px 7px 0 0;
+    word-break: break-word;
+    white-space: pre-wrap;
+    max-height: 100%;
+    overflow: hidden;
+}
+.image-card.has-note .filename {
+    background: rgba(0,0,0,0.35);
+    display: block;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    -webkit-line-clamp: unset;
+}
+.folder-group.jump-flash {
+    animation: jumpFlash 0.9s ease-out 2;
+}
+@keyframes jumpFlash {
+    0% { box-shadow: 0 0 0 2px rgba(74,158,255,0.9), 0 0 24px rgba(74,158,255,0.45); }
+    100% { box-shadow: 0 0 0 2px rgba(74,158,255,0), 0 0 24px rgba(74,158,255,0); }
 }
 
 /* ============ 文件夹分组 ============ */
@@ -1290,6 +1355,11 @@ input[type="file"] { position: absolute; left: -9999px; opacity: 0; pointer-even
         <span id="thresholdVal">8</span>
     </div>
     
+    <label class="scope-toggle" title="开启后，查重时会把基准组/重复组中已归类的图片也纳入候选（已忽略的图片仍然排除）">
+        <input type="checkbox" id="includeClassified">
+        <span>查重含已归类</span>
+    </label>
+    
     <div class="algo-mode" style="display: flex; gap: 4px; margin-left: 8px;" title="右键查重时使用的算法">
         <button id="modeFast" class="algo-btn" title="右键查重时：仅 pHash，速度快">⚡ 快速</button>
         <button id="modePrecise" class="algo-btn active" title="右键查重时：多方向哈希+颜色直方图，更准确">🎯 精确</button>
@@ -1388,6 +1458,8 @@ input[type="file"] { position: absolute; left: -9999px; opacity: 0; pointer-even
     <div class="context-item danger" data-action="ignore">🚫 忽略图片</div>
     <div class="context-divider"></div>
     <div class="context-item" data-action="restore">↩️ 取消忽略</div>
+    <div class="context-item" data-action="gotoDup">➡️ 查看重复组</div>
+    <div class="context-item" data-action="note">📝 添加备注</div>
     <div class="context-item danger" data-action="delBase">🗑️ 删除基准图</div>
 </div>
 
@@ -1450,7 +1522,7 @@ input[type="file"] { position: absolute; left: -9999px; opacity: 0; pointer-even
     </div>
 </div>
 
----------<!-- 关于弹窗 -->
+<!-- 关于弹窗 -->
 <div class="about-modal" id="aboutModal">
     <div class="about-content">
         <div class="about-header">
@@ -2066,6 +2138,8 @@ const state = {
     statusMap: new Map(),
     duplicateGroups: new Map(),
     baseGroups: new Map(),
+    imageNotes: new Map(),          // 基准图备注：filename -> note
+    includeClassified: false,       // 查重候选是否包含已归类图片（已忽略除外）
     currentTab: 'pending',
     tabScrollPositions: { pending: 0, ignored: 0, base: 0, dup: 0, search: 0 },
     currentCandidateBase: null,
@@ -2206,7 +2280,8 @@ async function saveState() {
         store.put({
             filename: '__groups__',
             dupGroups: [...state.duplicateGroups],
-            baseGroups: [...state.baseGroups]
+            baseGroups: [...state.baseGroups],
+            notes: [...state.imageNotes]
         });
         store.put({
             filename: '__meta__',
@@ -2253,11 +2328,13 @@ async function loadState() {
         state.statusMap.clear();
         state.duplicateGroups.clear();
         state.baseGroups.clear();
+        state.imageNotes.clear();
         
         for (const item of all) {
             if (item.filename === '__groups__') {
                 state.duplicateGroups = new Map(item.dupGroups || []);
                 state.baseGroups = new Map(item.baseGroups || []);
+                state.imageNotes = new Map(item.notes || []);
             } else if (item.filename === '__meta__') {
                 state.zipFileName = item.fileName || '';
                 state.zipFileSize = item.fileSize || 0;
@@ -3134,7 +3211,7 @@ function searchOcrIndex(query) {
  *  图片搜索 - 视觉相似度优化版
  * ================================================ */
 async function computeAllVisualFeatures() {
-    const pendingFiles = getFilesByStatus('pending');
+    const pendingFiles = getCheckScopeFiles();
     const uncachedFiles = pendingFiles.filter(f => {
         const entry = state.imageFeatureMap.get(f);
         return !entry || !entry.fullFeatures;
@@ -3255,10 +3332,10 @@ function findSimilarByVisual(baseFilename, threshold) {
     const baseEntry = state.imageFeatureMap.get(baseFilename);
     if (!baseEntry) return [];
     
-    const pendingFiles = getFilesByStatus('pending');
+    const scopeFiles = getCheckScopeFiles();
     const candidates = [];
     
-    for (const filename of pendingFiles) {
+    for (const filename of scopeFiles) {
         if (filename === baseFilename) continue;
         const entry = state.imageFeatureMap.get(filename);
         if (!entry) continue;
@@ -3298,11 +3375,11 @@ function findSimilarByHash(baseFilename, threshold) {
     if (!hash) return [];
     const t = threshold ?? parseInt(document.getElementById('threshold').value);
     
-    const pendingFiles = getFilesByStatus('pending');
+    const scopeFiles = getCheckScopeFiles();
     const candidates = [];
     
     // 统一使用 computePairSimilarity，逻辑与两张图比较完全一致
-    for (const f of pendingFiles) {
+    for (const f of scopeFiles) {
         if (f === baseFilename) continue;
         const cmp = computePairSimilarity(baseFilename, f, { threshold: t });
         if (cmp.passed) {
@@ -3318,6 +3395,16 @@ function getFilesByStatus(status) {
     const files = [];
     for (const [f, s] of state.statusMap) {
         if (s === status) files.push(f);
+    }
+    return files;
+}
+
+/* 查重候选池：默认只查待处理；开启"查重含已归类"后加入基准组/重复组图片（已忽略的仍排除） */
+function getCheckScopeFiles() {
+    if (!state.includeClassified) return getFilesByStatus('pending');
+    const files = [];
+    for (const [f, s] of state.statusMap) {
+        if (s !== 'unique') files.push(f);
     }
     return files;
 }
@@ -3365,6 +3452,7 @@ function initElements() {
     els.searchInput = document.getElementById('searchInput');
     els.threshold = document.getElementById('threshold');
     els.thresholdVal = document.getElementById('thresholdVal');
+    els.includeClassified = document.getElementById('includeClassified');
     els.tabs = document.getElementById('tabs');
     els.mainArea = document.getElementById('mainArea');
     els.dropzone = document.getElementById('dropzone');
@@ -3464,6 +3552,12 @@ function getGridColumns(container) {
     return Math.max(1, Math.floor((width + GRID_GAP) / (GRID_MIN_WIDTH + GRID_GAP)));
 }
 
+function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+}
+
 function createImageCard(filename, options = {}) {
     const card = document.createElement('div');
     card.className = 'image-card';
@@ -3479,14 +3573,28 @@ function createImageCard(filename, options = {}) {
     
     const cached = thumbCache.get(filename);
     const status = state.statusMap.get(filename);
+    const note = (options.note || '').trim();
     
     const imgSrcAttr = cached ? `src="${cached}"` : '';
-    card.innerHTML = `
-        <div class="check-overlay"></div>
-        <img class="thumb" data-filename="${filename}" ${imgSrcAttr} alt="${filename}">
-        ${getStatusBadge(status)}
-        <div class="filename" title="${filename}">${filename}</div>
-    `;
+    if (note) {
+        card.classList.add('has-note');
+        card.innerHTML = `
+            <div class="check-overlay"></div>
+            <div class="note-body">
+                <img class="thumb" data-filename="${filename}" ${imgSrcAttr} alt="${filename}">
+                <div class="note-text" title="${escapeHtml(note)}">${escapeHtml(note)}</div>
+            </div>
+            ${getStatusBadge(status)}
+            <div class="filename" title="${filename}">${filename}</div>
+        `;
+    } else {
+        card.innerHTML = `
+            <div class="check-overlay"></div>
+            <img class="thumb" data-filename="${filename}" ${imgSrcAttr} alt="${filename}">
+            ${getStatusBadge(status)}
+            <div class="filename" title="${filename}">${filename}</div>
+        `;
+    }
     
     if (cached) {
         const idx = thumbLRU.indexOf(filename);
@@ -3859,7 +3967,12 @@ function renderBaseGroups() {
             grid.style.gap = '8px';
             
             group.images.forEach(filename => {
-                const card = createImageCard(filename, { area: 'base', draggable: true, immediate: true });
+                const card = createImageCard(filename, {
+                    area: 'base',
+                    draggable: true,
+                    immediate: true,
+                    note: state.imageNotes.get(filename) || ''
+                });
                 card.classList.add('base');
                 if (state.multiSelectMode && state.selectedFiles.has(filename)) {
                     card.classList.add('multi-selected');
@@ -4794,6 +4907,9 @@ function confirmCandidate() {
         
         state.statusMap.set(baseFile, 'base');
         
+        // 候选池可能包含已归类图片（查重含已归类）：先把它从原分组摘出来，避免重复引用
+        dupFiles.forEach(f => moveToPending(f, true));
+        
         // 无论是否有重复图，都创建重复组以确保基准图始终有对应的重复组条目
         const dupGid = Date.now().toString();
         state.duplicateGroups.set(dupGid, { base: baseFile, duplicates: dupFiles });
@@ -5253,12 +5369,13 @@ function showContextMenu(e, filename, area) {
     currentContextArea = area;
     
     const items = els.contextMenu.querySelectorAll('.context-item');
+    const hasDup = area === 'base' && [...state.duplicateGroups.values()].some(g => g.base === filename);
     items.forEach(item => {
         const action = item.dataset.action;
         let show = false;
         if (area === 'pending' || area === 'search') show = ['check', 'ignore'].includes(action);
         else if (area === 'ignored') show = action === 'restore';
-        else if (area === 'base') show = action === 'delBase';
+        else if (area === 'base') show = ['delBase', 'note'].includes(action) || (action === 'gotoDup' && hasDup);
         else if (area === 'dup') show = action === 'restore';
         item.style.display = show ? 'flex' : 'none';
     });
@@ -5279,8 +5396,55 @@ function handleContextAction(action) {
     if (action === 'check') startCandidateCheck(currentContextTarget);
     else if (action === 'ignore') markAsUnique(currentContextTarget);
     else if (action === 'restore') moveToPending(currentContextTarget);
+    else if (action === 'gotoDup') jumpToDuplicateGroup(currentContextTarget);
+    else if (action === 'note') editBaseImageNote(currentContextTarget);
     else if (action === 'delBase') deleteBaseImage(currentContextTarget);
     hideContextMenu();
+}
+
+/* 基准图 → 重复组对应位置：展开相关折叠项并滚动高亮 */
+function jumpToDuplicateGroup(baseFilename) {
+    let targetDupGid = null;
+    for (const [dupGid, g] of state.duplicateGroups) {
+        if (g.base === baseFilename) { targetDupGid = dupGid; break; }
+    }
+    if (!targetDupGid) {
+        alert('该基准图还没有重复组');
+        return;
+    }
+    
+    for (const [gid, g] of state.baseGroups) {
+        if (g.images.includes(baseFilename)) {
+            state.collapsedFolders.delete(`base_${gid}`);
+            break;
+        }
+    }
+    state.collapsedFolders.delete(targetDupGid);
+    
+    state.currentTab = 'dup';
+    state.tabScrollPositions.dup = 0;
+    updateTabUI();
+    renderContent();
+    
+    requestAnimationFrame(() => {
+        const el = els.contentArea.querySelector(`[data-group-id="${targetDupGid}"]`);
+        if (!el) return;
+        el.scrollIntoView({ block: 'center' });
+        el.classList.add('jump-flash');
+        setTimeout(() => el.classList.remove('jump-flash'), 2000);
+    });
+}
+
+/* 基准图备注：不改变文件名，导出时括号附加在基准图文件夹名后 */
+function editBaseImageNote(baseFilename) {
+    const existing = state.imageNotes.get(baseFilename) || '';
+    const input = prompt(`给「${baseFilename}」添加备注（留空则清除）：`, existing);
+    if (input === null) return;
+    const note = input.trim();
+    if (note) state.imageNotes.set(baseFilename, note);
+    else state.imageNotes.delete(baseFilename);
+    saveState();
+    renderContent();
 }
 
 /* ================================================
@@ -6901,6 +7065,7 @@ async function startPreprocessing(file) {
         state.statusMap.clear();
         state.duplicateGroups.clear();
         state.baseGroups.clear();
+        state.imageNotes.clear();
         state.entryMap.clear();
         state.entries = [];
         state.zipFileName = file.name;
@@ -6911,6 +7076,7 @@ async function startPreprocessing(file) {
         if (canRestoreProgress) {
             state.duplicateGroups = savedProgress.duplicateGroups;
             state.baseGroups = savedProgress.baseGroups;
+            state.imageNotes = savedProgress.imageNotes;
             state.ocrTextMap = savedProgress.ocrTextMap;
             // statusMap 等所有 entries 加载完再合并
         }
@@ -7130,6 +7296,7 @@ async function loadGroupsAndStatusOnly() {
             ocrTextMap: new Map(),
             duplicateGroups: new Map(),
             baseGroups: new Map(),
+            imageNotes: new Map(),
             fileName: '',
             fileSize: 0
         };
@@ -7138,6 +7305,7 @@ async function loadGroupsAndStatusOnly() {
             if (item.filename === '__groups__') {
                 result.duplicateGroups = new Map(item.dupGroups || []);
                 result.baseGroups = new Map(item.baseGroups || []);
+                result.imageNotes = new Map(item.notes || []);
             } else if (item.filename === '__meta__') {
                 result.fileName = item.fileName || '';
                 result.fileSize = item.fileSize || 0;
@@ -7235,6 +7403,13 @@ async function exportGroupsAsZip() {
                     subFolderName = `${subFolderName}_${c}`;
                 } else {
                     folderNameUsed.set(fk, 1);
+                }
+                
+                // 备注附加在基准图（作为基准组的文件夹）名字后：xxx(备注)
+                const baseNote = (state.imageNotes.get(baseFilename) || '').trim();
+                if (baseNote) {
+                    const safeNote = baseNote.replace(/[\\/:*?"<>|\s]/g, '_');
+                    if (safeNote) subFolderName = `${subFolderName}(${safeNote})`;
                 }
                 
                 const dupGid = baseToDupGroup.get(baseFilename);
@@ -7347,7 +7522,8 @@ function buildProgressData() {
             ocrText: state.ocrTextMap.get(filename) || ''
         })),
         dupGroups: [...state.duplicateGroups],
-        baseGroups: [...state.baseGroups]
+        baseGroups: [...state.baseGroups],
+        notes: [...state.imageNotes]
     };
 }
 
@@ -7382,6 +7558,7 @@ async function applyProgressData(data) {
     // 分组强制覆盖（导入的分组是用户期望恢复的）
     state.duplicateGroups = new Map(data.dupGroups || []);
     state.baseGroups = new Map(data.baseGroups || []);
+    state.imageNotes = new Map(data.notes || []);
 
     if (data.zipFileName) state.zipFileName = data.zipFileName;
     if (data.zipFileSize) state.zipFileSize = data.zipFileSize;
@@ -7748,7 +7925,8 @@ async function saveStatePreservingAlgoData() {
         store.put({
             filename: '__groups__',
             dupGroups: [...state.duplicateGroups],
-            baseGroups: [...state.baseGroups]
+            baseGroups: [...state.baseGroups],
+            notes: [...state.imageNotes]
         });
         store.put({
             filename: '__meta__',
@@ -7784,6 +7962,7 @@ async function resetWorkProgress() {
         state.statusMap.clear();
         state.duplicateGroups.clear();
         state.baseGroups.clear();
+        state.imageNotes.clear();
         state.currentCandidateBase = null;
         state.candidateList = [];
         state.selectedCandidate.clear();
@@ -8066,6 +8245,10 @@ function bindEvents() {
         if (state.algoMode) {
             state.algoThresholds[state.algoMode] = parseInt(els.threshold.value);
         }
+    });
+    
+    els.includeClassified.addEventListener('change', () => {
+        state.includeClassified = els.includeClassified.checked;
     });
     
     els.progressCancelBtn.addEventListener('click', () => {
