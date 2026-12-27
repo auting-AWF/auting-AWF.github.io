@@ -2468,8 +2468,7 @@ async function saveState() {
         
         const allData = [];
         for (const [fname, hash] of state.imageHashMap) {
-            const features = state.imageFeatureMap.get(fname);
-            const fingerprint = features ? computeVisualFingerprint(features) : '';
+            const fingerprint = featureFingerprint(fname);
             const multiHash = state.imageMultiHashMap.get(fname) || '';
             const colorHist = state.imageColorMap.get(fname);
             allData.push({
@@ -3165,6 +3164,17 @@ function computeVisualFingerprint(features) {
         fingerprint += h;
     }
     return fingerprint;
+}
+
+/* 取某张图已算好的视觉指纹：imageFeatureMap 里既可能是特征数组，
+   也可能是从 IndexedDB 恢复出来的 { fingerprint, fullFeatures:null }，统一在这里兼容 */
+function featureFingerprint(filename) {
+    const feats = state.imageFeatureMap.get(filename);
+    if (!feats) return '';
+    if (Array.isArray(feats)) return computeVisualFingerprint(feats);
+    if (feats.fingerprint) return feats.fingerprint;
+    if (Array.isArray(feats.fullFeatures)) return computeVisualFingerprint(feats.fullFeatures);
+    return '';
 }
 
 function extractColorHistogramFromData(imageData, w, h) {
@@ -7943,22 +7953,55 @@ async function exportGroupsAsZip() {
     }
 }
 
-/* 进度数据的统一结构：导出文件与云端同步共用同一份，避免两套格式 */
-function buildProgressData() {
+/* 进度数据的统一结构：导出文件与云端同步共用同一份，避免两套格式
+   opts.caches=false 时丢掉体积大的算法缓存（multiHash/colorHist/fingerprint），
+   只保留用户数据，用于超出云端单文件体积上限时的降级 */
+function buildProgressData(opts) {
+    const withCaches = !(opts && opts.caches === false);
     return {
         version: getToolVersion(),
         algoVersion: getAlgoVersion(),
         zipFileName: state.zipFileName,
         zipFileSize: state.zipFileSize,
-        images: [...state.imageHashMap].map(([filename, hash]) => ({
-            filename, hash,
-            status: state.statusMap.get(filename) || 'pending',
-            ocrText: state.ocrTextMap.get(filename) || ''
-        })),
+        prefs: {
+            mode: state.algoMode,
+            thresholds: { fast: state.algoThresholds.fast, precise: state.algoThresholds.precise },
+            includeClassified: !!state.includeClassified
+        },
+        images: [...state.imageHashMap].map(([filename, hash]) => {
+            const item = {
+                filename, hash,
+                status: state.statusMap.get(filename) || 'pending',
+                ocrText: state.ocrTextMap.get(filename) || ''
+            };
+            if (withCaches) {
+                const multiHash = state.imageMultiHashMap.get(filename);
+                if (multiHash) item.multiHash = multiHash;
+                const colorHist = state.imageColorMap.get(filename);
+                /* 直方图是 0~1 归一化值，保留 4 位小数足够，能省掉一半以上体积 */
+                if (colorHist) item.colorHist = Array.from(colorHist, v => Math.round(v * 1e4) / 1e4);
+                const fingerprint = featureFingerprint(filename);
+                if (fingerprint) item.fingerprint = fingerprint;
+            }
+            return item;
+        }),
         dupGroups: [...state.duplicateGroups],
         baseGroups: [...state.baseGroups],
         notes: [...state.imageNotes]
     };
+}
+
+/* 阈值/查重范围偏好：导入或云端拉取后统一回写 state、localStorage 和界面 */
+function applyAlgoPrefs(prefs) {
+    if (!prefs || typeof prefs !== 'object') return;
+    const clamp = v => Math.max(0, Math.min(32, parseInt(v, 10)));
+    if (prefs.mode === 'fast' || prefs.mode === 'precise') state.algoMode = prefs.mode;
+    const th = prefs.thresholds || {};
+    if (Number.isFinite(clamp(th.fast))) state.algoThresholds.fast = clamp(th.fast);
+    if (Number.isFinite(clamp(th.precise))) state.algoThresholds.precise = clamp(th.precise);
+    if (typeof prefs.includeClassified === 'boolean') state.includeClassified = prefs.includeClassified;
+    saveThresholdPrefs();   /* 顺带写回本机，刷新后仍然保持 */
+    loadThresholdPrefs();   /* 刷新滑块、模式按钮、复选框 */
 }
 
 async function exportProgress() {
@@ -7974,19 +8017,26 @@ async function exportProgress() {
 
 /* 把一份进度数据灌进当前状态：导入文件与云端拉取共用 */
 async function applyProgressData(data) {
-    // 构建新的哈希/状态/OCR映射（仅覆盖导入的文件，保留已有的精确算法数据）
-    const newHashMap = new Map((data.images || []).map(i => [i.filename, i.hash]));
-    const newStatusMap = new Map((data.images || []).map(i => [i.filename, i.status]));
-    const newOcrMap = new Map((data.images || []).filter(i => i.ocrText).map(i => [i.filename, i.ocrText]));
+    const images = data.images || [];
+    /* 算法版本不一致时旧缓存不可信：只恢复用户数据，算法缓存留给本机重算 */
+    const sameAlgo = (data.algoVersion || getAlgoVersion()) === getAlgoVersion();
 
-    // 对于 imageHashMap：如果导入的文件已存在精确数据（multiHash/colorMap），只覆盖哈希，保留精确数据
-    for (const [fname, hash] of newHashMap) {
-        state.imageHashMap.set(fname, hash);
-        const status = newStatusMap.get(fname);
-        if (status !== undefined) state.statusMap.set(fname, status);
-        const ocrText = newOcrMap.get(fname);
-        if (ocrText) state.ocrTextMap.set(fname, ocrText);
-        // 注意：imageMultiHashMap、imageColorMap、imageFeatureMap 如果已存在则保留
+    for (const img of images) {
+        const fname = img.filename;
+        if (!fname) continue;
+        if (img.hash) state.imageHashMap.set(fname, img.hash);
+        if (img.status !== undefined) state.statusMap.set(fname, img.status);
+        if (img.ocrText !== undefined) {
+            if (img.ocrText) state.ocrTextMap.set(fname, img.ocrText);
+            else state.ocrTextMap.delete(fname);
+        }
+        if (!sameAlgo) continue;
+        /* 算法缓存：本机已算过的优先，缺的才用云端补，避免覆盖更精确的本地数据 */
+        if (img.multiHash && !state.imageMultiHashMap.get(fname)) state.imageMultiHashMap.set(fname, img.multiHash);
+        if (img.colorHist && !state.imageColorMap.get(fname)) state.imageColorMap.set(fname, Float32Array.from(img.colorHist));
+        if (img.fingerprint && !featureFingerprint(fname)) {
+            state.imageFeatureMap.set(fname, { fingerprint: img.fingerprint, fullFeatures: null });
+        }
     }
 
     // 分组强制覆盖（导入的分组是用户期望恢复的）
@@ -7996,6 +8046,7 @@ async function applyProgressData(data) {
 
     if (data.zipFileName) state.zipFileName = data.zipFileName;
     if (data.zipFileSize) state.zipFileSize = data.zipFileSize;
+    applyAlgoPrefs(data.prefs);
     clearThumbCache();
 
     // 保存到 DB：只更新有变化的条目，不破坏已有的精确算法数据
@@ -8143,9 +8194,18 @@ async function cloudSaveProgress(silent) {
         if (!silent) cloudSetStatus('当前没有可同步的进度', 'err');
         return false;
     }
-    const data = buildProgressData();
-    const text = JSON.stringify(data);
-    if (text.length > 8 * 1024 * 1024) {
+    const maxBytes = 8 * 1024 * 1024;
+    /* 先带算法缓存（multiHash/colorHist/fingerprint）传，超限再退回只传用户数据，
+       分组、状态、备注、偏好这些永远不能因为缓存太大而丢掉 */
+    let data = buildProgressData();
+    let text = JSON.stringify(data);
+    let droppedCaches = false;
+    if (text.length > maxBytes) {
+        data = buildProgressData({ caches: false });
+        text = JSON.stringify(data);
+        droppedCaches = true;
+    }
+    if (text.length > maxBytes) {
         cloudSetStatus('进度超过 8MB，Gitee 单文件写入会失败', 'err');
         if (!silent) alert('进度超过 8MB，Gitee 单接口写入会失败。请减少图片数量后再同步。');
         return false;
@@ -8170,14 +8230,16 @@ async function cloudSaveProgress(silent) {
             bytes: text.length,
             savedAt: Date.now(),
             version: data.version,
-            algoVersion: data.algoVersion
+            algoVersion: data.algoVersion,
+            algoCaches: !droppedCaches
         });
         idx.updated = Date.now();
         cloudShaCache.set(idxPath, idxFile ? idxFile.sha : null);   /* 刚读到的 sha，别重复读 */
         await cloudWriteFile(cfg, idxPath, JSON.stringify(idx, null, 2), 'update index');
 
         localStorage.setItem(CLOUD_LAST_HASH_KEY, h);
-        cloudSetStatus(`已同步到云端 · ${name}（${data.images.length} 张）`, 'ok');
+        const tip = droppedCaches ? '，算法缓存过大已跳过（本机重算即可）' : '';
+        cloudSetStatus(`已同步到云端 · ${name}（${data.images.length} 张）${tip}`, 'ok');
         return true;
     } catch (e) {
         const msg = /401|403/.test(e.message) ? '令牌无效或权限不足（私人令牌需勾选 projects 权限）' : e.message;
@@ -8337,8 +8399,7 @@ async function saveStatePreservingAlgoData() {
         
         // 只更新 imageHashMap/statusMap/ocrTextMap 中有的条目
         for (const [fname, hash] of state.imageHashMap) {
-            const features = state.imageFeatureMap.get(fname);
-            const fingerprint = features ? computeVisualFingerprint(features) : '';
+            const fingerprint = featureFingerprint(fname);
             const oldItem = existing.get(fname);
             const multiHash = state.imageMultiHashMap.get(fname) || (oldItem ? oldItem.multiHash : '') || '';
             const colorHistArr = state.imageColorMap.get(fname)
@@ -8455,8 +8516,12 @@ function loadThresholdPrefs() {
             if (Number.isFinite(clamp(saved.fast))) state.algoThresholds.fast = clamp(saved.fast);
             if (Number.isFinite(clamp(saved.precise))) state.algoThresholds.precise = clamp(saved.precise);
             if (saved.mode === 'fast' || saved.mode === 'precise') state.algoMode = saved.mode;
+            if (typeof saved.includeClassified === 'boolean') state.includeClassified = saved.includeClassified;
         }
     } catch (e) { /* 本地配置损坏时忽略，使用默认值 */ }
+    
+    const incEl = document.getElementById('includeClassified');
+    if (incEl) incEl.checked = !!state.includeClassified;
     
     if (!els.threshold) return;
     const value = state.algoThresholds[state.algoMode] ?? 8;
@@ -8473,9 +8538,12 @@ function saveThresholdPrefs() {
         localStorage.setItem(THRESHOLD_STORAGE_KEY, JSON.stringify({
             fast: state.algoThresholds.fast,
             precise: state.algoThresholds.precise,
-            mode: state.algoMode
+            mode: state.algoMode,
+            includeClassified: !!state.includeClassified
         }));
     } catch (e) { /* localStorage 不可用时忽略 */ }
+    /* 阈值和查重范围会影响查重结果，值得随云端同步走 */
+    scheduleCloudAutoSync();
 }
 
 /* ================================================
@@ -8771,6 +8839,7 @@ function bindEvents() {
     
     els.includeClassified.addEventListener('change', () => {
         state.includeClassified = els.includeClassified.checked;
+        saveThresholdPrefs();
     });
     
     els.progressCancelBtn.addEventListener('click', () => {
